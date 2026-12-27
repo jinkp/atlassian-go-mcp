@@ -45,6 +45,8 @@ type BitbucketService interface {
 	StaleBranches(ctx context.Context, workspace, repo string, days int) ([]Branch, error)
 	ListPipelines(ctx context.Context, workspace, repo string) ([]Pipeline, error)
 	GetFileContent(ctx context.Context, workspace, repo, revision, filePath string) (string, error)
+	ListPipelineSteps(ctx context.Context, workspace, repo, pipeline string) ([]PipelineStep, error)
+	GetPipelineStepLog(ctx context.Context, workspace, repo, pipeline, step string, maxBytes int, start bool) (*StepLog, error)
 
 	// write operations
 	CreatePullRequest(ctx context.Context, workspace, repo string, req CreatePRRequest) (*PullRequest, error)

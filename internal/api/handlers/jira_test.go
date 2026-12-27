@@ -23,6 +23,8 @@ func writeGuardForTest(readOnly bool, next http.Handler) http.Handler {
 
 // mockJiraService implements jira.Service for testing.
 type mockJiraService struct {
+	jira.Service // the methods that these tests do not use
+
 	getIssueFunc              func(ctx context.Context, key string) (*jira.Issue, error)
 	searchIssuesFunc          func(ctx context.Context, jql string, maxResults int) (*jira.SearchResult, error)
 	createIssueFunc           func(ctx context.Context, req jira.CreateIssueRequest) (*jira.CreateIssueResponse, error)

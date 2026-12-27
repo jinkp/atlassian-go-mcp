@@ -1177,6 +1177,28 @@ func NewAtlassianServer(svc jira.Service, agileSvc agile.AgileService, goalsSvc 
 			),
 			ToolBitbucketGetFile(bitbucketSvc),
 		)
+
+		pipelineDesc := mcp.WithString("pipeline_uuid", mcp.Required(), mcp.Description("UUID of the pipeline, from bb_list_pipelines (not its build number)"))
+
+		s.AddTool(
+			mcp.NewTool("bb_pipeline_steps",
+				mcp.WithDescription("List the steps of a Bitbucket pipeline with their state and result, to see which one failed"),
+				wsDesc, repoDesc, pipelineDesc,
+			),
+			ToolBitbucketPipelineSteps(bitbucketSvc),
+		)
+
+		s.AddTool(
+			mcp.NewTool("bb_pipeline_log",
+				mcp.WithDescription("Get the log of a step of a Bitbucket pipeline: by default its end, where the error usually is. "+
+					"cut is true when it is not the whole log. A log can hold secrets that Bitbucket did not mask: do not copy it to other places without reading it"),
+				wsDesc, repoDesc, pipelineDesc,
+				mcp.WithString("step_uuid", mcp.Required(), mcp.Description("UUID of the step, from bb_pipeline_steps")),
+				mcp.WithNumber("max_bytes", mcp.Description(fmt.Sprintf("Most bytes of the log to return (default %d, at most %d)", defaultLogBytes, maxLogBytes))),
+				mcp.WithString("from", mcp.Description("end (default) or start of the log")),
+			),
+			ToolBitbucketPipelineLog(bitbucketSvc),
+		)
 	}
 
 	// --- BITBUCKET WRITE (6 tools) ---

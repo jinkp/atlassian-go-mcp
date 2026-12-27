@@ -14,6 +14,8 @@ import (
 
 // mockBB implements bbsvc.BitbucketService with overridable read/write funcs.
 type mockBB struct {
+	bbsvc.BitbucketService // the methods that these tests do not use
+
 	listReposFn func(ctx context.Context, ws string) ([]bbsvc.Repository, error)
 	createPRFn  func(ctx context.Context, ws, repo string, req bbsvc.CreatePRRequest) (*bbsvc.PullRequest, error)
 }

@@ -3,7 +3,7 @@
 A Go platform that exposes Atlassian Cloud APIs via **three binaries**:
 
 - **`atlassian`** — CLI for humans (50+ commands)
-- **`atlassian-mcp`** — MCP server for AI agents (80 tools — Claude Code, OpenCode, Cursor, etc.)
+- **`atlassian-mcp`** — MCP server for AI agents (82 tools — Claude Code, OpenCode, Cursor, etc.)
 - **`atlassian-api`** — REST API server for dashboards and integrations (71 endpoints)
 
 ---
@@ -42,21 +42,21 @@ atlassian-mcp version --check
 | Binary | Location | Description |
 |--------|----------|-------------|
 | `atlassian.exe` | `~/.mcp/atlassian/` | CLI — 50+ commands |
-| `atlassian-mcp.exe` | `~/.mcp/atlassian/` | MCP server — 80 tools |
+| `atlassian-mcp.exe` | `~/.mcp/atlassian/` | MCP server — 82 tools |
 | `atlassian-api.exe` | `~/.mcp/atlassian/` | REST API — 71 endpoints |
 
 ### Selective module loading (MCP)
 
-By default the MCP server exposes 68 tools: all the modules except `confluence`. Use `--enable` to change it:
+By default the MCP server exposes 70 tools: all the modules except `confluence`. Use `--enable` to change it:
 
 ```powershell
 atlassian-mcp mcp --enable jira              # 14 tools (Jira only)
 atlassian-mcp mcp --enable jira-read         # 8 read-only tools
 atlassian-mcp mcp --enable jira,agile        # 22 tools
 atlassian-mcp mcp --enable goals,metrics     # 10 tools
-atlassian-mcp mcp --enable bitbucket         # 22 tools (Bitbucket only)
+atlassian-mcp mcp --enable bitbucket         # 24 tools (Bitbucket only)
 atlassian-mcp mcp --enable bitbucket-read    # 13 read-only tools
-atlassian-mcp mcp --enable all               # 80 tools (with Confluence)
+atlassian-mcp mcp --enable all               # 82 tools (with Confluence)
 ```
 
 Available modules: `jira`, `agile`, `goals`, `metrics`, `releases`, `projects`,
@@ -108,6 +108,16 @@ go test ./...
 | `BITBUCKET_WORKSPACE` | No | Default workspace slug (overridable per call) |
 | `BITBUCKET_REPO` | No | Default repository slug (overridable per call) |
 | `ENABLE_WRITE=true` | No | Enables write tools in MCP server (default: disabled) |
+
+### Token scopes
+
+An API token with scopes needs these for the tools below. A write scope does not
+include the read one: add both. When the API names the missing scope, the error
+of the tool shows it.
+
+| Tool | Scopes |
+|------|--------|
+| `bb_pipeline_steps`, `bb_pipeline_log` | `read:pipeline:bitbucket` |
 
 ### Shared credentials file (homologated)
 
@@ -311,7 +321,7 @@ atlassian bitbucket pr open <id>        # open the PR in your browser
 
 ---
 
-## MCP Server — 80 Tools
+## MCP Server — 82 Tools
 
 ```bash
 # Start server
@@ -419,11 +429,17 @@ ENABLE_WRITE=true ./atlassian-mcp mcp
 | `get_team` | `team_id` (req) | Get team by ID |
 | `get_team_members` | `team_id` (req), `max_results` (opt, default 50) | List team members |
 
-### Bitbucket Read (13)
+### Bitbucket Read (15)
 `bb_list_repos`, `bb_list_prs`, `bb_get_pr`, `bb_pr_comments`,
 `bb_pr_commits`, `bb_pr_files`, `bb_pr_diff`, `bb_pr_checks`,
 `bb_pr_reviewers`, `bb_list_branches`, `bb_stale_branches`,
-`bb_list_pipelines`, `bb_get_file` (`path` and `revision` req) — all take optional `workspace`/`repo` (fall back to env).
+`bb_list_pipelines`, `bb_get_file` (`path` and `revision` req),
+`bb_pipeline_steps`, `bb_pipeline_log` — all take optional `workspace`/`repo` (fall back to env).
+
+| Tool | Args | Description |
+|------|------|-------------|
+| `bb_pipeline_steps` | `pipeline_uuid` (req, from `bb_list_pipelines`) | Steps of a pipeline, with their state and result |
+| `bb_pipeline_log` | `pipeline_uuid`, `step_uuid` (req); `max_bytes` (opt, default 50000, at most 500000), `from` (opt, `end` or `start`) | Log of a step: its end by default. `cut: true` when it is not all of it. **A log can hold secrets that Bitbucket did not mask** |
 
 ### Bitbucket Write (9) — `ENABLE_WRITE=true`
 `bb_create_pr`, `bb_comment_pr`, `bb_update_pr`, `bb_approve_pr`,
@@ -629,7 +645,7 @@ atlassian-go-mcp/
 │   │   ├── projects/            # list, get, search, update
 │   │   └── teams/               # list, get, members
 │   ├── mcp/
-│   │   └── main.go              # MCP stdio server (80 tools)
+│   │   └── main.go              # MCP stdio server (82 tools)
 │   └── api/
 │       └── main.go              # REST API server (71 endpoints)
 ├── internal/

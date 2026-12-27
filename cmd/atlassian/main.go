@@ -235,7 +235,7 @@ func configFromEnv() (atlclient.Config, error) {
 // --- nilService: no-op Jira service for --help without credentials ---
 // Never reached because PersistentPreRunE exits(1) first.
 
-type nilService struct{}
+type nilService struct{ jirasvc.Service }
 
 func (n *nilService) GetIssue(_ context.Context, _ string) (*jirasvc.Issue, error) {
 	return nil, fmt.Errorf("service not initialized: missing env vars")

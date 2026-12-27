@@ -14,6 +14,8 @@ import (
 
 // mockBitbucketSvc implements bitbucket.BitbucketService for handler tests.
 type mockBitbucketSvc struct {
+	bitbucket.BitbucketService // the methods that these tests do not use
+
 	listReposFn func(ctx context.Context, ws string) ([]bitbucket.Repository, error)
 	getPRFn     func(ctx context.Context, ws, repo string, id int) (*bitbucket.PullRequest, error)
 	diffFn      func(ctx context.Context, ws, repo string, id int) (string, error)

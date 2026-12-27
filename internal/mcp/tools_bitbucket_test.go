@@ -13,6 +13,8 @@ import (
 
 // mockBitbucketService implements bitbucket.BitbucketService with overridable funcs.
 type mockBitbucketService struct {
+	bitbucket.BitbucketService // the methods that these tests do not use
+
 	listReposFn func(ctx context.Context, ws string) ([]bitbucket.Repository, error)
 	listPRsFn   func(ctx context.Context, ws, repo, state string) ([]bitbucket.PullRequest, error)
 	getPRFn     func(ctx context.Context, ws, repo string, id int) (*bitbucket.PullRequest, error)

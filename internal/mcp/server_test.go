@@ -363,7 +363,7 @@ func (m *mockServerTeamsService) GetTeamMembers(_ context.Context, _ string, _ i
 }
 
 // mockServerBitbucketService is a minimal bitbucket.BitbucketService for server construction tests.
-type mockServerBitbucketService struct{}
+type mockServerBitbucketService struct{ bitbucket.BitbucketService }
 
 func (m *mockServerBitbucketService) ListRepositories(_ context.Context, _ string) ([]bitbucket.Repository, error) {
 	return []bitbucket.Repository{}, nil

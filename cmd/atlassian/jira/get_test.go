@@ -13,6 +13,8 @@ import (
 
 // mockJiraService implements jirasvc.Service for testing.
 type mockJiraService struct {
+	jirasvc.Service // the methods that these tests do not use
+
 	getIssueFunc           func(ctx context.Context, key string) (*jirasvc.Issue, error)
 	searchIssuesFunc       func(ctx context.Context, jql string, maxResults int) (*jirasvc.SearchResult, error)
 	createIssueFunc        func(ctx context.Context, req jirasvc.CreateIssueRequest) (*jirasvc.CreateIssueResponse, error)
