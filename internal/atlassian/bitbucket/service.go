@@ -62,6 +62,7 @@ type BitbucketService interface {
 	RunPipeline(ctx context.Context, workspace, repo, branch string) (*Pipeline, error)
 	ListCommits(ctx context.Context, workspace, repo string, q CommitQuery) (commits []Commit, more bool, err error)
 	GetCommit(ctx context.Context, workspace, repo, hash string) (*CommitDetail, error)
+	CreateBranch(ctx context.Context, workspace, repo, name, from string) (*Branch, error)
 	UpdatePRComment(ctx context.Context, workspace, repo string, prID, commentID int, message string) (before, now *PullRequestComment, err error)
 	ResolvePRComment(ctx context.Context, workspace, repo string, prID, commentID int, reopen bool) error
 }

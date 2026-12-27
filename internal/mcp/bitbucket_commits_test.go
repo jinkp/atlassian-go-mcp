@@ -26,3 +26,17 @@ func TestBitbucketGetCommit(t *testing.T) {
 		f.sent()
 	}
 }
+
+func TestBitbucketCreateBranch(t *testing.T) {
+	const path = "POST /repositories/acme/repo/refs/branches"
+	f := newFakeAPI(t, map[string]string{path: `201 {"name":"feature/x","target":{"hash":"abcdef1"}}`})
+	f.has(f.call("bb_create_branch", args{"name": "feature/x", "from": "main"}), `"name":"feature/x"`, `"hash":"abcdef1"`)
+	f.sent(path + ` {"name":"feature/x","target":{"hash":"main"}}`)
+	f.has(f.log.String(), "bb_create_branch", "feature/x")
+	f.answer[path] = `400 {"error":{"message":"Branch already exists"}}`
+	f.fails("bb_create_branch", args{"name": "feature/x", "from": "main"}, "already exists")
+	for _, a := range []args{{"name": "x"}, {"from": "main"}, {"name": "refs/heads/x", "from": "main"}, {"name": " ", "from": "main"}} {
+		f.fails("bb_create_branch", a)
+		f.sent()
+	}
+}

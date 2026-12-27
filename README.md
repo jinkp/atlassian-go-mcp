@@ -3,7 +3,7 @@
 A Go platform that exposes Atlassian Cloud APIs via **three binaries**:
 
 - **`atlassian`** — CLI for humans (50+ commands)
-- **`atlassian-mcp`** — MCP server for AI agents (92 tools — Claude Code, OpenCode, Cursor, etc.)
+- **`atlassian-mcp`** — MCP server for AI agents (93 tools — Claude Code, OpenCode, Cursor, etc.)
 - **`atlassian-api`** — REST API server for dashboards and integrations (71 endpoints)
 
 ---
@@ -42,21 +42,21 @@ atlassian-mcp version --check
 | Binary | Location | Description |
 |--------|----------|-------------|
 | `atlassian.exe` | `~/.mcp/atlassian/` | CLI — 50+ commands |
-| `atlassian-mcp.exe` | `~/.mcp/atlassian/` | MCP server — 92 tools |
+| `atlassian-mcp.exe` | `~/.mcp/atlassian/` | MCP server — 93 tools |
 | `atlassian-api.exe` | `~/.mcp/atlassian/` | REST API — 71 endpoints |
 
 ### Selective module loading (MCP)
 
-By default the MCP server exposes 80 tools: all the modules except `confluence`. Use `--enable` to change it:
+By default the MCP server exposes 81 tools: all the modules except `confluence`. Use `--enable` to change it:
 
 ```powershell
 atlassian-mcp mcp --enable jira              # 18 tools (Jira only)
 atlassian-mcp mcp --enable jira-read         # 10 read-only tools
 atlassian-mcp mcp --enable jira,agile        # 26 tools
 atlassian-mcp mcp --enable goals,metrics     # 10 tools
-atlassian-mcp mcp --enable bitbucket         # 30 tools (Bitbucket only)
+atlassian-mcp mcp --enable bitbucket         # 31 tools (Bitbucket only)
 atlassian-mcp mcp --enable bitbucket-read    # 18 read-only tools
-atlassian-mcp mcp --enable all               # 92 tools (with Confluence)
+atlassian-mcp mcp --enable all               # 93 tools (with Confluence)
 ```
 
 Available modules: `jira`, `agile`, `goals`, `metrics`, `releases`, `projects`,
@@ -128,6 +128,7 @@ the granular ones.
 | `bb_request_changes` | `read:pullrequest:bitbucket`, `write:pullrequest:bitbucket` |
 | `bb_resolve_pr_comment`, `bb_update_pr_comment` | `read:pullrequest:bitbucket` (the specification asks for no write scope here; if the API names another one, add it) |
 | `bb_list_commits`, `bb_get_commit` | `read:repository:bitbucket` |
+| `bb_create_branch` | `read:repository:bitbucket`, `write:repository:bitbucket` |
 
 ### Local files
 
@@ -346,7 +347,7 @@ atlassian bitbucket pr open <id>        # open the PR in your browser
 
 ---
 
-## MCP Server — 92 Tools
+## MCP Server — 93 Tools
 
 ```bash
 # Start server
@@ -473,7 +474,7 @@ ENABLE_WRITE=true ./atlassian-mcp mcp
 | `bb_list_commits` | `revision`, `exclude`, `path` (opt), `max_results` (opt, default 30, at most 1000) | Commits of a repository, the newest first. `exclude` leaves out the ones of another branch |
 | `bb_get_commit` | `commit` (req, its hash) | A commit with its parents and the files that it changed (at most 500; `more_files` says if there are others) |
 
-### Bitbucket Write (12) — `ENABLE_WRITE=true`
+### Bitbucket Write (13) — `ENABLE_WRITE=true`
 `bb_create_pr`, `bb_comment_pr`, `bb_update_pr`, `bb_approve_pr`,
 `bb_request_changes`, `bb_decline_pr`, `bb_merge_pr`, `bb_create_pr_task`, `bb_resolve_pr_task`,
 `bb_run_pipeline`.
@@ -482,6 +483,7 @@ ENABLE_WRITE=true ./atlassian-mcp mcp
 |------|------|-------------|
 | `bb_resolve_pr_comment` | `pr_id`, `comment_id` (req); `reopen` (opt, default false) | Resolve a comment of a pull request, or open it again. `bb_pr_comments` says which ones are resolved |
 | `bb_update_pr_comment` | `pr_id`, `comment_id`, `message` (req) | Replace the whole text of a comment of a pull request; `previous_message` is the text that it had |
+| `bb_create_branch` | `name`, `from` (req, a hash or a branch) | Create a branch |
 
 ### Confluence Read (8) — only with `--enable all` or `--enable ...,confluence`
 | Tool | Args | Description |
@@ -682,7 +684,7 @@ atlassian-go-mcp/
 │   │   ├── projects/            # list, get, search, update
 │   │   └── teams/               # list, get, members
 │   ├── mcp/
-│   │   └── main.go              # MCP stdio server (92 tools)
+│   │   └── main.go              # MCP stdio server (93 tools)
 │   └── api/
 │       └── main.go              # REST API server (71 endpoints)
 ├── internal/

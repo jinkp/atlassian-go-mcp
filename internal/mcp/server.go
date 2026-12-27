@@ -1348,6 +1348,7 @@ func NewAtlassianServer(svc jira.Service, agileSvc agile.AgileService, goalsSvc 
 			ToolBitbucketRunPipeline(bitbucketSvc, log),
 		)
 		addBitbucketCommentTools(s, bitbucketSvc, log)
+		addBitbucketBranchTools(s, bitbucketSvc, log)
 
 		s.AddTool(
 			mcp.NewTool("bb_create_pr_task",
