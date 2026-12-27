@@ -244,6 +244,7 @@ func NewAtlassianServer(svc jira.Service, agileSvc agile.AgileService, goalsSvc 
 			ToolGetIssueAttachment(svc, files),
 		)
 		addJiraPeopleTools(s, svc)
+		addJiraReadTools(s, svc)
 	}
 
 	// --- JIRA WRITE (3 tools) ---

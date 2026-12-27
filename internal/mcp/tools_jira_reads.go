@@ -1,0 +1,25 @@
+package mcpserver
+
+import (
+	"context"
+
+	"github.com/mark3labs/mcp-go/mcp"
+	"github.com/mark3labs/mcp-go/server"
+
+	jira "github.com/jinkp/atlassian-go-mcp/internal/atlassian/jira"
+	"github.com/jinkp/atlassian-go-mcp/internal/atlassian/paging"
+)
+
+func addJiraReadTools(s *server.MCPServer, svc jira.Service) {
+	s.AddTool(mcp.NewTool("get_issue_worklogs",
+		mcp.WithDescription("List the last worklogs of a Jira issue: who logged how much time, when, and the comment. seconds is the sum of the listed ones; if more_results is true, the issue has older ones that are not in it."),
+		mcp.WithString("issue_key", mcp.Required(), mcp.Description("Issue key, e.g. PROJ-123")),
+		mcp.WithNumber("max_results", mcp.Description("How many of the last ones (default 50, at most 1000)"))),
+		readTool(func(ctx context.Context, req mcp.CallToolRequest) (any, error) {
+			key, err := req.RequireString("issue_key")
+			if err != nil {
+				return nil, err
+			}
+			return svc.GetWorklogs(ctx, key, limitArg(req, 50, paging.MaxItems))
+		}))
+}
