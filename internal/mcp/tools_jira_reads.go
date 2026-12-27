@@ -32,4 +32,13 @@ func addJiraReadTools(s *server.MCPServer, svc jira.Service) {
 			}
 			return svc.GetComponents(ctx, key)
 		}))
+	s.AddTool(mcp.NewTool("get_jira_statuses",
+		mcp.WithDescription("List the statuses of a Jira project for each issue type, or, without a project, the ones of all the active workflows"),
+		mcp.WithString("project_key", mcp.Description("Project key, e.g. PROJ"))),
+		readTool(func(ctx context.Context, req mcp.CallToolRequest) (any, error) {
+			if key := mcp.ParseString(req, "project_key", ""); key != "" {
+				return svc.GetProjectStatuses(ctx, key)
+			}
+			return svc.GetStatuses(ctx)
+		}))
 }

@@ -178,7 +178,7 @@ func TestLogStartupDiagnostics(t *testing.T) {
 				"[atlassian-mcp] version:",
 				"[atlassian-mcp] modules: jira(rw)",
 				"[atlassian-mcp] write guard: disabled (ENABLE_WRITE=)",
-				"[atlassian-mcp] tools: 22/" + total + " registered",
+				"[atlassian-mcp] tools: 23/" + total + " registered",
 			},
 		},
 		{
@@ -189,7 +189,7 @@ func TestLogStartupDiagnostics(t *testing.T) {
 				"[atlassian-mcp] version:",
 				"[atlassian-mcp] modules: jira(r)",
 				"[atlassian-mcp] write guard: enabled (ENABLE_WRITE=true)",
-				"[atlassian-mcp] tools: 14/" + total + " registered",
+				"[atlassian-mcp] tools: 15/" + total + " registered",
 			},
 		},
 	}

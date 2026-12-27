@@ -43,7 +43,7 @@ var allModules = []string{
 // moduleToolCounts maps module → [readCount, writeCount]. A test of the MCP
 // server compares it with the tools that are registered.
 var moduleToolCounts = map[string][2]int{
-	ModuleJira:       {14, 8},
+	ModuleJira:       {15, 8},
 	ModuleAgile:      {4, 4},
 	ModuleGoals:      {3, 3},
 	ModuleMetrics:    {1, 3},

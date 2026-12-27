@@ -184,8 +184,8 @@ func TestEnabledToolCount(t *testing.T) {
 	}{
 		{"F3.1 all → total", "all", TotalToolCount()},
 		{"F3.2 empty → total", "", TotalToolCount()},
-		{"F3.3 jira → 22", "jira", 22},
-		{"F3.4 jira-read → 14", "jira-read", 14},
+		{"F3.3 jira → 23", "jira", 23},
+		{"F3.4 jira-read → 15", "jira-read", 15},
 		{"F3.5 jira-write → 8", "jira-write", 8},
 		{"F3.6 agile → 8", "agile", 8},
 		{"F3.7 goals → 6", "goals", 6},
@@ -201,7 +201,7 @@ func TestEnabledToolCount(t *testing.T) {
 		{"F3.19 confluence-read → 9", "confluence-read", 9},
 		{"F3.20 confluence-write → 5", "confluence-write", 5},
 		{"F3.13 unknown → 0", "unknown", 0},
-		{"F3.14 jira,agile → 30", "jira,agile", 30},
+		{"F3.14 jira,agile → 31", "jira,agile", 31},
 	}
 
 	for _, tc := range tests {
@@ -301,16 +301,16 @@ func TestDiagnostics(t *testing.T) {
 // TestTotalToolCount validates the exported total.
 func TestTotalToolCount(t *testing.T) {
 	got := TotalToolCount()
-	if got != 99 {
-		t.Errorf("TotalToolCount(): got %d, want 99", got)
+	if got != 100 {
+		t.Errorf("TotalToolCount(): got %d, want 100", got)
 	}
 }
 
 // TestParse_Triangulate: accumulated access levels
 func TestParse_Triangulate(t *testing.T) {
 	fs := Parse("jira-read,jira-write")
-	if got := fs.EnabledToolCount(); got != 22 {
-		t.Errorf("jira-read,jira-write EnabledToolCount: got %d, want 22", got)
+	if got := fs.EnabledToolCount(); got != 23 {
+		t.Errorf("jira-read,jira-write EnabledToolCount: got %d, want 23", got)
 	}
 	if !fs.IsEnabled("jira", false) {
 		t.Error("jira-read,jira-write: read should be enabled")

@@ -28,3 +28,17 @@ func TestJiraProjectComponents(t *testing.T) {
 	}
 	f.fails("get_project_components", nil, "project_key")
 }
+
+func TestJiraStatuses(t *testing.T) {
+	const status = `{"id":"3","name":"Done","statusCategory":{"key":"done","name":"Done"}}`
+	f := newFakeAPI(t, map[string]string{
+		"GET /rest/api/3/status":             "[" + status + "]",
+		"GET /rest/api/3/project/A/statuses": `[{"id":"10","name":"Bug","subtask":false,"statuses":[` + status + `]}]`,
+	})
+	if got := f.call("get_jira_statuses", nil); got != `[{"id":"3","name":"Done","category":"Done"}]` {
+		t.Error(got)
+	}
+	if got := f.call("get_jira_statuses", args{"project_key": "A"}); got != `[{"issue_type":"Bug","issue_type_id":"10","subtask":false,"statuses":[{"id":"3","name":"Done","category":"Done"}]}]` {
+		t.Error(got)
+	}
+}
