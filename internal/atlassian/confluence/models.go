@@ -170,6 +170,9 @@ type Service interface {
 	// Versions
 	GetVersions(ctx context.Context, pageID string, limit int, cursor string) (*VersionList, error)
 	CompareVersions(ctx context.Context, pageID string, from, to int) (*Comparison, error)
+	// Changes to comments
+	ResolveComment(ctx context.Context, commentID string, resolved bool) (*Resolution, error)
+	UpdateComment(ctx context.Context, commentID, body string, loseFormat bool) (*CommentUpdate, error)
 	// Search
 	SearchContent(ctx context.Context, cql string, limit int) ([]SearchResult, error)
 }

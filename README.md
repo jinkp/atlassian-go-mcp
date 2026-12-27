@@ -3,7 +3,7 @@
 A Go platform that exposes Atlassian Cloud APIs via **three binaries**:
 
 - **`atlassian`** — CLI for humans (50+ commands)
-- **`atlassian-mcp`** — MCP server for AI agents (107 tools — Claude Code, OpenCode, Cursor, etc.)
+- **`atlassian-mcp`** — MCP server for AI agents (109 tools — Claude Code, OpenCode, Cursor, etc.)
 - **`atlassian-api`** — REST API server for dashboards and integrations (71 endpoints)
 
 ---
@@ -42,7 +42,7 @@ atlassian-mcp version --check
 | Binary | Location | Description |
 |--------|----------|-------------|
 | `atlassian.exe` | `~/.mcp/atlassian/` | CLI — 50+ commands |
-| `atlassian-mcp.exe` | `~/.mcp/atlassian/` | MCP server — 107 tools |
+| `atlassian-mcp.exe` | `~/.mcp/atlassian/` | MCP server — 109 tools |
 | `atlassian-api.exe` | `~/.mcp/atlassian/` | REST API — 71 endpoints |
 
 ### Selective module loading (MCP)
@@ -56,7 +56,7 @@ atlassian-mcp mcp --enable jira,agile        # 34 tools
 atlassian-mcp mcp --enable goals,metrics     # 10 tools
 atlassian-mcp mcp --enable bitbucket         # 31 tools (Bitbucket only)
 atlassian-mcp mcp --enable bitbucket-read    # 18 read-only tools
-atlassian-mcp mcp --enable all               # 107 tools (with Confluence)
+atlassian-mcp mcp --enable all               # 109 tools (with Confluence)
 ```
 
 Available modules: `jira`, `agile`, `goals`, `metrics`, `releases`, `projects`,
@@ -142,6 +142,7 @@ first, or all the granular ones.
 | `get_page_labels` | `read:page:confluence` |
 | `add_page_labels` | `write:confluence-content`, or `write:label:confluence`, `read:label:confluence` |
 | `get_page_versions`, `compare_page_versions` | `read:page:confluence` |
+| `resolve_confluence_comment`, `update_confluence_comment` | `read:comment:confluence`, `write:comment:confluence` |
 
 ### Local files
 
@@ -361,7 +362,7 @@ atlassian bitbucket pr open <id>        # open the PR in your browser
 
 ---
 
-## MCP Server — 107 Tools
+## MCP Server — 109 Tools
 
 ```bash
 # Start server
@@ -523,7 +524,7 @@ ENABLE_WRITE=true ./atlassian-mcp mcp
 | `get_page_versions` | `page_id` (req); `limit` (opt, default 25, at most 250), `cursor` (opt) | List the versions of a page, the last one first |
 | `compare_page_versions` | `page_id`, `from` (req); `to` (opt, default the current one) | The lines that changed between two versions |
 
-### Confluence Write (6) — `ENABLE_WRITE=true`
+### Confluence Write (8) — `ENABLE_WRITE=true`
 | Tool | Args | Description |
 |------|------|-------------|
 | `create_confluence_page` | `space_id`, `title`, `body` (req); `parent_id`, `status` (opt) | Create page |
@@ -532,6 +533,8 @@ ENABLE_WRITE=true ./atlassian-mcp mcp
 | `create_inline_comment` | `page_id`, `body`, `text_selection` (req); `text_selection_match_count`, `text_selection_match_index` (opt) | Comment on selected text |
 | `add_page_attachment` | `page_id`, `path` (req, the whole path of one file, at most 100 MB); `new_version` (opt) | Attach a file to a page. If the page has one with that name, it is refused, or gets a new version with `new_version` |
 | `add_page_labels` | `page_id`, `labels` (req, separated by commas) | Add labels to a page; it keeps the ones it has |
+| `resolve_confluence_comment` | `comment_id` (req); `reopen` (opt) | Resolve an inline comment, or open it again. The ones at the foot of a page cannot be resolved |
+| `update_confluence_comment` | `comment_id`, `body` (req); `lose_format` (opt) | Replace the text of a comment. The answer has the text it had. If the new one loses format, a macro, a mention, a link or an image, it is refused unless `lose_format` |
 
 ---
 
@@ -712,7 +715,7 @@ atlassian-go-mcp/
 │   │   ├── projects/            # list, get, search, update
 │   │   └── teams/               # list, get, members
 │   ├── mcp/
-│   │   └── main.go              # MCP stdio server (107 tools)
+│   │   └── main.go              # MCP stdio server (109 tools)
 │   └── api/
 │       └── main.go              # REST API server (71 endpoints)
 ├── internal/
