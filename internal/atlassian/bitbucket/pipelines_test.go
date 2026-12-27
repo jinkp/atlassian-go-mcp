@@ -95,6 +95,7 @@ func TestPipelineStepLog(t *testing.T) {
 		{"start", serve, 10, true, "one\ntwo\n", true},
 		{"start without ranges", whole, 10, true, "one\ntwo\n", true},
 		{"one long line", serve, 3, true, "one", true},
+		{"part of the last line", serve, 4, false, " ñ\n", true},
 		{"exact", serve, len(log), false, "one\ntwo\nthree\nfour ñ\n", false},
 	} {
 		got, err := logServer(t, c.serve).GetPipelineStepLog(context.Background(), "acme", "repo", pipelineID, stepID, c.max, c.start)

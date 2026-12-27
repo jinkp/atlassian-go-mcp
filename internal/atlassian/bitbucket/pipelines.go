@@ -117,7 +117,8 @@ func (s *BitbucketCloudService) GetPipelineStepLog(ctx context.Context, workspac
 	}
 	log := &StepLog{TotalBytes: total, Cut: read > int64(len(kept)) || total > int64(len(kept)) || total < 0 && len(kept) == maxBytes}
 	if log.Cut {
-		if i := bytes.IndexByte(kept, '\n'); !start && i >= 0 {
+		// the first line is a part of one; it stays when there is nothing after it
+		if i := bytes.IndexByte(kept, '\n'); !start && len(bytes.TrimSpace(kept[i+1:])) > 0 {
 			kept = kept[i+1:]
 		}
 		if i := bytes.LastIndexByte(kept, '\n'); start && i >= 0 {
