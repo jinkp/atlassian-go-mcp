@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/jinkp/atlassian-go-mcp/internal/atlassian/client"
 	"github.com/jinkp/atlassian-go-mcp/internal/atlassian/jira"
@@ -208,5 +209,87 @@ func TestAddAttachment(t *testing.T) {
 	}
 	if calls != 1 {
 		t.Errorf("%d calls", calls)
+	}
+}
+
+// The final name exists only when the file is whole.
+func TestDownloadAttachmentHasItsNameAtTheEnd(t *testing.T) {
+	folder := t.TempDir()
+	path := filepath.Join(folder, "a.txt")
+	svc := attachmentServer(t, "a.txt", 6, func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = io.WriteString(w, "abc")
+		w.(http.Flusher).Flush()
+		time.Sleep(200 * time.Millisecond)
+		if _, err := os.Stat(path); err == nil {
+			t.Error("a part has the final name")
+		}
+		_, _ = io.WriteString(w, "def")
+	})
+	if _, _, err := svc.DownloadAttachment(context.Background(), "5", openRoot(t, folder)); err != nil {
+		t.Fatal(err)
+	}
+	if b, _ := os.ReadFile(path); string(b) != "abcdef" {
+		t.Errorf("%q", b)
+	}
+
+	// somebody else takes the name during the download
+	folder = t.TempDir()
+	path = filepath.Join(folder, "a.txt")
+	svc = attachmentServer(t, "a.txt", 3, func(w http.ResponseWriter, _ *http.Request) {
+		_ = os.WriteFile(path, []byte("mine"), 0o600)
+		_, _ = io.WriteString(w, "abc")
+	})
+	if _, _, err := svc.DownloadAttachment(context.Background(), "5", openRoot(t, folder)); err == nil || !strings.Contains(err.Error(), "exists") {
+		t.Errorf("%v", err)
+	}
+	all, _ := os.ReadDir(folder)
+	if b, _ := os.ReadFile(path); string(b) != "mine" || len(all) != 1 {
+		t.Errorf("%q, %v", b, all)
+	}
+}
+
+func TestDownloadAttachmentSaysThatAPartStays(t *testing.T) {
+	old := jira.SetRemovePart(func(*os.Root, string) error { return errors.New("in use") })
+	defer jira.SetRemovePart(old)
+	folder := t.TempDir()
+	_, _, err := attachmentServer(t, "a.txt", 8, func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Length", "8")
+		_, _ = io.WriteString(w, "abc")
+	}).DownloadAttachment(context.Background(), "5", openRoot(t, folder))
+	all, _ := os.ReadDir(folder)
+	if err == nil || len(all) != 1 || !strings.Contains(err.Error(), all[0].Name()) || !strings.Contains(err.Error(), "in use") || !strings.Contains(err.Error(), "EOF") {
+		t.Errorf("%v, %v", err, all)
+	}
+}
+
+// Over HTTP/2, as Atlassian, an upload that gets a 429 sends the whole form again.
+func TestAddAttachmentAgainAfterA429(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "a.txt")
+	if err := os.WriteFile(path, []byte("the content"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	f, err := os.Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	var forms []string
+	srv := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		b, _ := io.ReadAll(r.Body)
+		if forms = append(forms, string(b)); len(forms) == 1 {
+			w.WriteHeader(http.StatusTooManyRequests)
+			return
+		}
+		_, _ = io.WriteString(w, `[{"id":"8"}]`)
+	}))
+	srv.EnableHTTP2 = true
+	srv.StartTLS()
+	defer srv.Close()
+	hc := &http.Client{Transport: &client.RetryTransport{Transport: srv.Client().Transport, MaxRetries: 2, BaseDelay: time.Millisecond}}
+	if _, err := jira.NewService(hc, srv.URL).AddAttachment(context.Background(), "A-1", f); err != nil {
+		t.Fatal(err)
+	}
+	if len(forms) != 2 || forms[0] != forms[1] || !strings.Contains(forms[1], "the content") {
+		t.Errorf("%q", forms)
 	}
 }

@@ -4,6 +4,7 @@
 package localfiles
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
 	"io"
@@ -18,7 +19,10 @@ import (
 const EnvDirs = "ATLASSIAN_UPLOAD_DIRS"
 
 // Dirs are the folders whose files can be used.
-type Dirs struct{ dirs []string }
+type Dirs struct {
+	dirs  []string
+	wrong []string // the entries of the variable that do not count, with the reason
+}
 
 // New allows the folder where the program started and the ones of list, which has
 // the form of EnvDirs. A start in the home, above it, or in the root of a disk is
@@ -29,9 +33,15 @@ func New(start, list string) *Dirs {
 		d.dirs = append(d.dirs, s)
 	}
 	for _, dir := range filepath.SplitList(list) {
-		if dir, err := realFolder(dir); err == nil {
-			d.dirs = append(d.dirs, dir)
+		if dir == "" {
+			continue
 		}
+		real, err := realFolder(dir)
+		if err != nil {
+			d.wrong = append(d.wrong, fmt.Sprintf("%q (%v)", dir, err))
+			continue
+		}
+		d.dirs = append(d.dirs, real)
 	}
 	return d
 }
@@ -40,7 +50,19 @@ func realFolder(path string) (string, error) {
 	if !filepath.IsAbs(path) {
 		return "", errors.New("it is not a whole path")
 	}
-	return resolve(path, func(string) bool { return true })
+	real, err := resolve(path, func(string) bool { return true })
+	if errors.Is(err, os.ErrNotExist) {
+		return "", errors.New("it does not exist")
+	}
+	if err != nil {
+		return "", err
+	}
+	if info, err := os.Stat(real); err != nil {
+		return "", err
+	} else if !info.IsDir() {
+		return "", errors.New("it is not a folder")
+	}
+	return real, nil
 }
 
 func holdsHome(dir string) bool {
@@ -76,8 +98,8 @@ func (d *Dirs) Open(path string) (*os.File, error) {
 	if err != nil {
 		return nil, err
 	}
-	head, err := io.ReadAll(io.NewSectionReader(f, 0, 64<<10))
-	if err == nil && privateKey.Match(head) {
+	found, err := hasPrivateKey(f)
+	if found {
 		err = secret(real)
 	}
 	if err != nil {
@@ -151,11 +173,42 @@ func (d *Dirs) outside(path string) error {
 	if len(d.dirs) > 0 {
 		allowed = strings.Join(d.dirs, ", ")
 	}
-	return fmt.Errorf("%s is outside the folders that this server can use (%s). The user can add its folder to the variable %s and start the server again", path, allowed, EnvDirs)
+	wrong := ""
+	if len(d.wrong) > 0 {
+		wrong = ". These entries of the variable do not count: " + strings.Join(d.wrong, ", ")
+	}
+	return fmt.Errorf("%s is outside the folders that this server can use (%s). The user can add its folder to the variable %s and start the server again%s", path, allowed, EnvDirs, wrong)
 }
 
 func secret(path string) error {
 	return fmt.Errorf("%s is refused: files like it hold secrets, such as keys or credentials", path)
+}
+
+const (
+	blockBytes   = 256 << 10
+	overlapBytes = 256 // more than the longest header of a key, also in UTF-16
+)
+
+// hasPrivateKey searches the whole file, without moving where it is read from.
+func hasPrivateKey(f *os.File) (bool, error) {
+	info, err := f.Stat()
+	if err != nil {
+		return false, err
+	}
+	buf := make([]byte, overlapBytes+blockBytes)
+	for at := int64(0); at < info.Size(); at += blockBytes {
+		start := max(0, at-overlapBytes)
+		n, err := f.ReadAt(buf[:at-start+blockBytes], start)
+		if err != nil && err != io.EOF {
+			return false, err
+		}
+		// without the zeros, a text in UTF-16 reads as the others
+		block := bytes.ReplaceAll(buf[:n], []byte{0}, nil)
+		if (bytes.Contains(block, []byte("PRIVATE KEY")) || bytes.Contains(block, []byte("PuTTY-User"))) && privateKey.Match(block) {
+			return true, nil
+		}
+	}
+	return false, nil
 }
 
 const maxLinks = 40
@@ -209,7 +262,7 @@ var (
 	secretFolders = []string{".git", ".ssh", ".atlassian", ".aws"}
 	secretNames   = regexp.MustCompile(`^(\.env.*|.*\.env|id_(rsa|dsa|ecdsa|ed25519)[^.]*|.*\.(pem|key|ppk|pfx|p12|jks|keystore))$`)
 	// Anywhere in a line: a key can be a value of a JSON or YAML file.
-	privateKey = regexp.MustCompile(`(-----BEGIN [A-Z0-9 ]*PRIVATE KEY( BLOCK)?-----|PuTTY-User-Key-File-)`)
+	privateKey = regexp.MustCompile(`(-----BEGIN [A-Z0-9 ]{0,40}PRIVATE KEY( BLOCK)?-----|PuTTY-User-Key-File-)`)
 )
 
 // IsSecret says whether the name of a file, or of a folder of its path, is one of

@@ -50,12 +50,12 @@ atlassian-mcp version --check
 By default the MCP server exposes 76 tools: all the modules except `confluence`. Use `--enable` to change it:
 
 ```powershell
-atlassian-mcp mcp --enable jira              # 14 tools (Jira only)
-atlassian-mcp mcp --enable jira-read         # 8 read-only tools
+atlassian-mcp mcp --enable jira              # 18 tools (Jira only)
+atlassian-mcp mcp --enable jira-read         # 10 read-only tools
 atlassian-mcp mcp --enable jira,agile        # 26 tools
 atlassian-mcp mcp --enable goals,metrics     # 10 tools
 atlassian-mcp mcp --enable bitbucket         # 26 tools (Bitbucket only)
-atlassian-mcp mcp --enable bitbucket-read    # 13 read-only tools
+atlassian-mcp mcp --enable bitbucket-read    # 16 read-only tools
 atlassian-mcp mcp --enable all               # 88 tools (with Confluence)
 ```
 
@@ -134,12 +134,13 @@ started, and `get_issue_attachment` downloads only to that folder or one below i
 Links are followed first: one that goes out of the folder does not count.
 
 - More folders: `ATLASSIAN_UPLOAD_DIRS`, whole paths separated as in `PATH` (`;` in
-  Windows, `:` in the others). It is read when the server starts.
+  Windows, `:` in the others). It is read when the server starts. An entry that is
+  wrong or does not exist does not count, and the refusal names it.
 - A server started in the home folder, above it, or in the root of a disk has no
   folder of its own: only the ones of the variable.
 - Always refused, also inside: anything in a `.git`, `.ssh`, `.atlassian` or `.aws`
   folder; `.env*` and `*.env`; `id_rsa` and the like, `*.pem`, `*.key`, `*.ppk`,
-  `*.pfx`, `*.p12`, `*.jks`, `*.keystore`; and a file whose text has a private key.
+  `*.pfx`, `*.p12`, `*.jks`, `*.keystore`; and a file that has the text of a private key anywhere.
 
 ### Shared credentials file (homologated)
 

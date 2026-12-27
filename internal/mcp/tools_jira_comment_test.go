@@ -3,6 +3,7 @@ package mcpserver_test
 import (
 	"bytes"
 	"context"
+	"errors"
 	"strings"
 	"testing"
 
@@ -55,5 +56,24 @@ func TestUpdateIssueCommentTool(t *testing.T) {
 		if res, _ := tool(context.Background(), makeCallToolRequest(less)); !res.IsError {
 			t.Errorf("%s is required", k)
 		}
+	}
+}
+
+type lostAnswerSvc struct{ jira.Service }
+
+func (lostAnswerSvc) UpdateComment(context.Context, string, string, string, bool) (before, now *jira.Comment, err error) {
+	return &jira.Comment{Body: "the old text"}, nil, errors.New("the result is not known")
+}
+
+func TestUpdateIssueCommentToolKeepsTheOldTextInAnError(t *testing.T) {
+	t.Setenv("ENABLE_WRITE", "true")
+	log := &bytes.Buffer{}
+	res, _ := mcpserver.ToolUpdateIssueComment(lostAnswerSvc{}, audit.NewJSONLogger(log))(context.Background(),
+		makeCallToolRequest(map[string]any{"issue_key": "A-1", "comment_id": "10", "body": "x"}))
+	if text := getResultText(t, res); !res.IsError || !strings.Contains(text, "not known") || !strings.Contains(text, "the old text") {
+		t.Error(text)
+	}
+	if strings.Contains(log.String(), "the old text") {
+		t.Errorf("log %s", log)
 	}
 }

@@ -3,6 +3,7 @@ package jira
 import (
 	"bytes"
 	"context"
+	"crypto/rand"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -88,6 +89,11 @@ func (s *JiraService) DownloadAttachment(ctx context.Context, id string, folder 
 		return nil, "", fmt.Errorf("jira: %s is refused: files with a name like it hold secrets", name)
 	}
 
+	exists := fmt.Errorf("jira: %s already exists, and it is not replaced: use another folder", name)
+	if _, err := folder.Lstat(name); err == nil {
+		return nil, "", exists
+	}
+
 	// documented: 303 to the storage of the files
 	ctx = client.AllowReadRedirect(client.AllowSlowTransfer(ctx))
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, s.baseURL+"/rest/api/3/attachment/content/"+id, nil)
@@ -103,10 +109,8 @@ func (s *JiraService) DownloadAttachment(ctx context.Context, id string, folder 
 		return nil, "", err
 	}
 
-	f, err := folder.OpenFile(name, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
-	if errors.Is(err, os.ErrExist) {
-		return nil, "", fmt.Errorf("jira: %s already exists, and it is not replaced: use another folder", name)
-	}
+	part := "attachment-" + id + "-" + rand.Text() + ".part"
+	f, err := folder.OpenFile(part, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
 	if err != nil {
 		return nil, "", fmt.Errorf("jira: creating the file: %w", err)
 	}
@@ -118,8 +122,23 @@ func (s *JiraService) DownloadAttachment(ctx context.Context, id string, folder 
 		err = closeErr
 	}
 	if err != nil {
-		_ = folder.Remove(name) // this call created it
-		return nil, "", fmt.Errorf("jira: downloading the attachment: %w", err)
+		return nil, "", fmt.Errorf("jira: downloading the attachment: %w", errors.Join(err, discard(folder, part)))
+	}
+	// Renaming replaces a file that exists. An empty file takes the name first,
+	// which fails if somebody has it, and the rename replaces only that one.
+	f, err = folder.OpenFile(name, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
+	if errors.Is(err, os.ErrExist) {
+		return nil, "", errors.Join(exists, discard(folder, part))
+	}
+	if err != nil {
+		return nil, "", fmt.Errorf("jira: creating the file: %w", errors.Join(err, discard(folder, part)))
+	}
+	err = f.Close()
+	if err == nil {
+		err = folder.Rename(part, name)
+	}
+	if err != nil {
+		return nil, "", fmt.Errorf("jira: naming the file: %w", errors.Join(err, discard(folder, part), discard(folder, name)))
 	}
 	a.Size = n
 	return &a, name, nil
@@ -169,6 +188,16 @@ func (s *JiraService) AddAttachment(ctx context.Context, key string, f *os.File)
 	}
 	a := added[0].toAttachment()
 	return &a, nil
+}
+
+var removePart = (*os.Root).Remove
+
+// discard removes a file that a download created, or says that it stays.
+func discard(folder *os.Root, name string) error {
+	if err := removePart(folder, name); err != nil {
+		return fmt.Errorf("%s stays in the folder, incomplete: %w", name, err)
+	}
+	return nil
 }
 
 func tooBig(size int64) error {

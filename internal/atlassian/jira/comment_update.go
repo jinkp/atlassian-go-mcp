@@ -10,7 +10,9 @@ import (
 	"net/url"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
+	"time"
 )
 
 var numericID = regexp.MustCompile(`^[0-9]+$`)
@@ -30,6 +32,7 @@ func (c editableComment) toComment() *Comment {
 // UpdateComment replaces the whole text of a comment, and returns the comment as
 // it was before and as it is now. It keeps who can see it. When the comment has
 // something that plain text cannot keep, it changes nothing unless loseFormat.
+// before comes with the error when Jira may have saved the edit.
 func (s *JiraService) UpdateComment(ctx context.Context, key, id, body string, loseFormat bool) (before, now *Comment, err error) {
 	if !numericID.MatchString(id) {
 		return nil, nil, errors.New("jira: the ID of a comment is a number")
@@ -50,7 +53,10 @@ func (s *JiraService) UpdateComment(ctx context.Context, key, id, body string, l
 		in["visibility"] = old.Visibility
 	}
 	if err := s.call(ctx, http.MethodPut, path, in, &updated); err != nil {
-		return nil, nil, err
+		if refused(err) {
+			return nil, nil, err
+		}
+		return old.toComment(), nil, fmt.Errorf("the result is not known, Jira may have saved the edit: read the comment before trying again: %w", err)
 	}
 	return old.toComment(), updated.toComment(), nil
 }
@@ -91,7 +97,17 @@ func adfLines(doc map[string]any) string {
 
 func writeADFLines(b *strings.Builder, node map[string]any) {
 	attrs, _ := node["attrs"].(map[string]any)
-	attr := func(name string) { s, _ := attrs[name].(string); b.WriteString(s) }
+	attr := func(name string) string { s, _ := attrs[name].(string); return s }
+	// first writes the first value that is not empty, or a mark for the node
+	first := func(kind string, values ...string) {
+		for _, v := range values {
+			if v != "" {
+				b.WriteString(v)
+				return
+			}
+		}
+		b.WriteString("[" + kind + "]")
+	}
 	kind, _ := node["type"].(string)
 	switch kind {
 	case "text":
@@ -107,20 +123,59 @@ func writeADFLines(b *strings.Builder, node map[string]any) {
 		}
 	case "hardBreak":
 		b.WriteString("\n")
-	case "mention", "emoji", "status":
-		if s, _ := attrs["text"].(string); s == "" {
-			attr("shortName")
+	case "mention":
+		id := attr("id")
+		if id != "" {
+			id = "@" + id
 		}
-		attr("text")
+		first(kind, attr("text"), id)
+	case "emoji", "status", "placeholder":
+		first(kind, attr("text"), attr("shortName"))
+	case "date":
+		day := attr("timestamp")
+		if ms, err := strconv.ParseInt(day, 10, 64); err == nil {
+			day = time.UnixMilli(ms).UTC().Format(time.DateOnly)
+		}
+		first(kind, day)
 	case "inlineCard":
-		attr("url")
+		first(kind, attr("url"))
 	case "blockCard", "embedCard":
-		attr("url")
+		first(kind, attr("url"))
 		b.WriteString("\n")
-	case "media":
-		b.WriteString("[media]\n")
-	case "listItem", "taskItem":
+	case "media", "mediaInline":
+		if alt := attr("alt"); alt != "" {
+			b.WriteString("[media: " + alt + "]")
+		} else {
+			b.WriteString("[media]")
+		}
+		if kind == "media" {
+			b.WriteString("\n")
+		}
+	case "expand", "nestedExpand":
+		if title := attr("title"); title != "" {
+			b.WriteString(title + "\n")
+		}
+	case "rule":
+		b.WriteString("---\n")
+	case "listItem", "decisionItem":
 		b.WriteString("- ")
+	case "taskItem":
+		if attr("state") == "DONE" {
+			b.WriteString("- [x] ")
+		} else {
+			b.WriteString("- [ ] ")
+		}
+	case "doc", "paragraph", "heading", "codeBlock", "blockquote", "panel", "bulletList", "orderedList", "taskList", "decisionList",
+		"table", "tableRow", "tableCell", "tableHeader", "mediaSingle", "mediaGroup", "caption", "layoutSection", "layoutColumn":
+		// all that they hold is their content
+	default:
+		if s := b.String(); s != "" && !strings.HasSuffix(s, "\n") && node["content"] != nil {
+			b.WriteString("\n")
+		}
+		b.WriteString("[" + kind + "]")
+		if node["content"] != nil {
+			b.WriteString("\n")
+		}
 	}
 	children, _ := node["content"].([]any)
 	for _, child := range children {
@@ -129,7 +184,7 @@ func writeADFLines(b *strings.Builder, node map[string]any) {
 		}
 	}
 	switch kind {
-	case "paragraph", "heading", "codeBlock", "taskItem":
+	case "paragraph", "heading", "codeBlock", "taskItem", "decisionItem":
 		b.WriteString("\n")
 	}
 }

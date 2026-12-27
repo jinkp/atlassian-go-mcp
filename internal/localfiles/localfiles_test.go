@@ -6,6 +6,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -181,5 +182,51 @@ func TestFolder(t *testing.T) {
 			root.Close()
 			t.Errorf("%s was accepted", p)
 		}
+	}
+}
+
+func TestAKeyIsFoundInTheWholeFile(t *testing.T) {
+	setHome(t, t.TempDir())
+	start := t.TempDir()
+	dirs := localfiles.New(start, "")
+	const key = "-----BEGIN OPENSSH PRIVATE KEY-----"
+	wide := strings.Join(strings.Split(key, ""), "\x00") + "\x00" // UTF-16, as PowerShell writes
+	for _, before := range []int{0, 64<<10 + 1, localfiles.BlockBytes - 1, localfiles.BlockBytes - 20, localfiles.BlockBytes - len(key), localfiles.BlockBytes - 10, localfiles.BlockBytes, 3*localfiles.BlockBytes - 30} {
+		for _, text := range []string{key, wide} {
+			if _, err := dirs.Open(write(t, strings.Repeat("x", before)+text+"\nabc", start, "big.log")); err == nil || !strings.Contains(err.Error(), "secrets") {
+				t.Errorf("after %d bytes: %v", before, err)
+			}
+		}
+	}
+	text := strings.Repeat("the PRIVATE KEY is not here\n", 40_000)
+	f, err := dirs.Open(write(t, text, start, "big.log"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	if b, _ := io.ReadAll(f); string(b) != text {
+		t.Errorf("read %d bytes of %d", len(b), len(text))
+	}
+}
+
+func TestTheRefusalNamesTheEntriesThatDoNotCount(t *testing.T) {
+	setHome(t, t.TempDir())
+	good, missing := t.TempDir(), filepath.Join(t.TempDir(), "gone")
+	file := write(t, "x", t.TempDir(), "a.txt")
+	sep := string(os.PathListSeparator)
+	_, err := localfiles.New("", strings.Join([]string{good, "relative", missing, file, ""}, sep)).Open(file)
+	if err == nil {
+		t.Fatal("it was opened")
+	}
+	for _, want := range []string{`"relative" (it is not a whole path)`, strconv.Quote(missing) + " (it does not exist)", strconv.Quote(file) + " (it is not a folder)"} {
+		if !strings.Contains(err.Error(), want) {
+			t.Errorf("%v lacks %s", err, want)
+		}
+	}
+	if strings.Contains(err.Error(), `""`) || strings.Contains(err.Error(), strconv.Quote(good)) {
+		t.Errorf("%v", err)
+	}
+	if _, err := localfiles.New("", good+sep).Open(file); err == nil || strings.Contains(err.Error(), "do not count") {
+		t.Errorf("%v", err)
 	}
 }

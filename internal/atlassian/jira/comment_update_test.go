@@ -121,3 +121,51 @@ func TestUpdateCommentRefusesToLoseFormat(t *testing.T) {
 		}
 	}
 }
+
+// When Jira may have saved the edit, the old text comes with the error.
+func TestUpdateCommentWithAnUnknownResult(t *testing.T) {
+	for name, c := range map[string]struct {
+		put     http.HandlerFunc
+		unknown bool
+	}{
+		"500":         {func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusInternalServerError) }, true},
+		"no answer":   {func(http.ResponseWriter, *http.Request) { panic(http.ErrAbortHandler) }, true},
+		"half answer": {func(w http.ResponseWriter, _ *http.Request) { _, _ = io.WriteString(w, `{"id":`) }, true},
+		"400":         {func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusBadRequest) }, false},
+		"403":         {func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusForbidden) }, false},
+	} {
+		svc := newJira(t, func(w http.ResponseWriter, r *http.Request) {
+			if r.Method == http.MethodPut {
+				c.put(w, r)
+				return
+			}
+			_, _ = io.WriteString(w, `{"id":"10","body":`+richBody+`}`)
+		})
+		before, now, err := svc.UpdateComment(context.Background(), "A-1", "10", "x", true)
+		if err == nil || now != nil || strings.Contains(err.Error(), "not known") != c.unknown {
+			t.Errorf("%s: %v", name, err)
+		}
+		if (before != nil) != c.unknown || before != nil && !strings.Contains(before.Body, "second") {
+			t.Errorf("%s: before %+v", name, before)
+		}
+	}
+}
+
+func TestPreviousBodyHasWhatTheNodesHold(t *testing.T) {
+	svc := newJira(t, func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = io.WriteString(w, `{"id":"10","body":{"type":"doc","version":1,"content":[
+ {"type":"expand","attrs":{"title":"Details"},"content":[{"type":"paragraph","content":[{"type":"text","text":"on "},{"type":"date","attrs":{"timestamp":"1766793600000"}}]}]},
+ {"type":"rule"},
+ {"type":"taskList","content":[{"type":"taskItem","attrs":{"state":"DONE"},"content":[{"type":"text","text":"done"}]},{"type":"taskItem","attrs":{"state":"TODO"},"content":[{"type":"text","text":"to do"}]}]},
+ {"type":"mediaSingle","content":[{"type":"media","attrs":{"alt":"screen.png"}}]},
+ {"type":"paragraph","content":[{"type":"mention","attrs":{"id":"42"}},{"type":"text","text":" "},{"type":"emoji","attrs":{"shortName":":ok:"}},{"type":"status","attrs":{"text":"READY"}},{"type":"inlineCard","attrs":{"data":{}}}]},
+ {"type":"newThing","content":[{"type":"paragraph","content":[{"type":"text","text":"inside"}]}]}]}}`)
+	})
+	before, _, err := svc.UpdateComment(context.Background(), "A-1", "10", "x", true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := "Details\non 2025-12-27\n---\n- [x] done\n- [ ] to do\n[media: screen.png]\n@42 :ok:READY[inlineCard]\n[newThing]\ninside"; before.Body != want {
+		t.Errorf("got  %q\nwant %q", before.Body, want)
+	}
+}

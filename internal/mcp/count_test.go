@@ -59,6 +59,15 @@ func TestReadmeNamesEveryTool(t *testing.T) {
 			t.Errorf("the README says %q", m[0])
 		}
 	}
+	examples := regexp.MustCompile(`mcp --enable (\S+) +# (\d+) `).FindAllStringSubmatch(readme, -1)
+	if len(examples) < 7 {
+		t.Errorf("read %d examples of --enable", len(examples))
+	}
+	for _, m := range examples {
+		if want := strconv.Itoa(len(registered(m[1]))); m[2] != want {
+			t.Errorf("the README says that --enable %s has %s tools, and it has %s", m[1], m[2], want)
+		}
+	}
 	tool := regexp.MustCompile("`([a-z]+(?:_[a-z]+)+)`")
 	for _, m := range modules {
 		for _, access := range []string{"Read", "Write"} {
