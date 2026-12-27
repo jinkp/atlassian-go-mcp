@@ -107,6 +107,7 @@ go test ./...
 | `BITBUCKET_API_TOKEN` | For Bitbucket | API token from id.atlassian.com |
 | `BITBUCKET_WORKSPACE` | No | Default workspace slug (overridable per call) |
 | `BITBUCKET_REPO` | No | Default repository slug (overridable per call) |
+| `ATLASSIAN_UPLOAD_DIRS` | No | More folders for `add_issue_attachment` and `get_issue_attachment` (see [Local files](#local-files)) |
 | `ENABLE_WRITE=true` | No | Enables write tools in MCP server (default: disabled) |
 
 ### Token scopes
@@ -125,6 +126,20 @@ the granular ones.
 | `bb_pipeline_steps`, `bb_pipeline_log` | `read:pipeline:bitbucket` |
 | `bb_my_prs` | `read:pullrequest:bitbucket`, `read:user:bitbucket` |
 | `bb_request_changes` | `read:pullrequest:bitbucket`, `write:pullrequest:bitbucket` |
+
+### Local files
+
+`add_issue_attachment` sends only files below the folder where the MCP server was
+started, and `get_issue_attachment` downloads only to that folder or one below it.
+Links are followed first: one that goes out of the folder does not count.
+
+- More folders: `ATLASSIAN_UPLOAD_DIRS`, whole paths separated as in `PATH` (`;` in
+  Windows, `:` in the others). It is read when the server starts.
+- A server started in the home folder, above it, or in the root of a disk has no
+  folder of its own: only the ones of the variable.
+- Always refused, also inside: anything in a `.git`, `.ssh`, `.atlassian` or `.aws`
+  folder; `.env*` and `*.env`; `id_rsa` and the like, `*.pem`, `*.key`, `*.ppk`,
+  `*.pfx`, `*.p12`, `*.jks`, `*.keystore`; and a file whose text has a private key.
 
 ### Shared credentials file (homologated)
 

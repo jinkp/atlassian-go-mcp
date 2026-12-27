@@ -3,6 +3,7 @@ package mcpserver
 import (
 	"context"
 	"fmt"
+	"path/filepath"
 	"time"
 
 	"github.com/mark3labs/mcp-go/mcp"
@@ -10,6 +11,7 @@ import (
 
 	jira "github.com/jinkp/atlassian-go-mcp/internal/atlassian/jira"
 	"github.com/jinkp/atlassian-go-mcp/internal/audit"
+	"github.com/jinkp/atlassian-go-mcp/internal/localfiles"
 )
 
 type attachmentJSON struct {
@@ -31,17 +33,22 @@ func toAttachmentJSON(a jira.Attachment) attachmentJSON {
 }
 
 // ToolGetIssueAttachment lists the files of an issue, or downloads one.
-func ToolGetIssueAttachment(svc jira.Service) server.ToolHandlerFunc {
+func ToolGetIssueAttachment(svc jira.Service, files *localfiles.Dirs) server.ToolHandlerFunc {
 	return func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 		key, id, folder := mcp.ParseString(req, "issue_key", ""), mcp.ParseString(req, "attachment_id", ""), mcp.ParseString(req, "folder", "")
 		switch {
 		case id != "" && folder != "":
-			a, path, err := svc.DownloadAttachment(ctx, id, folder)
+			root, path, err := files.Folder(folder)
+			if err != nil {
+				return mcp.NewToolResultError(err.Error()), nil
+			}
+			defer root.Close()
+			a, name, err := svc.DownloadAttachment(ctx, id, root)
 			if err != nil {
 				return mcp.NewToolResultError(err.Error()), nil
 			}
 			out := toAttachmentJSON(*a)
-			out.Path = path
+			out.Path = filepath.Join(path, name)
 			return jiraJSON(out)
 		case id != "" || folder != "":
 			return mcp.NewToolResultError("to download, give both attachment_id and folder"), nil
@@ -61,7 +68,7 @@ func ToolGetIssueAttachment(svc jira.Service) server.ToolHandlerFunc {
 }
 
 // ToolAddIssueAttachment sends a file to an issue. Requires ENABLE_WRITE=true.
-func ToolAddIssueAttachment(svc jira.Service, log audit.Logger) server.ToolHandlerFunc {
+func ToolAddIssueAttachment(svc jira.Service, files *localfiles.Dirs, log audit.Logger) server.ToolHandlerFunc {
 	return func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 		if err := WriteGuardCheck(); err != nil {
 			return mcp.NewToolResultError(err.Error()), nil
@@ -74,7 +81,12 @@ func ToolAddIssueAttachment(svc jira.Service, log audit.Logger) server.ToolHandl
 		if err != nil {
 			return mcp.NewToolResultError(fmt.Sprintf("path is required: %v", err)), nil
 		}
-		a, svcErr := svc.AddAttachment(ctx, key, path)
+		var a *jira.Attachment
+		f, svcErr := files.Open(path)
+		if svcErr == nil {
+			defer f.Close()
+			a, svcErr = svc.AddAttachment(ctx, key, f)
+		}
 		log.Log(audit.NewEntry("add_issue_attachment", "jira",
 			map[string]any{"issue_key": key, "path": path}, svcErr))
 		if svcErr != nil {

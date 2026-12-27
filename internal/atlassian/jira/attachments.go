@@ -19,6 +19,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/jinkp/atlassian-go-mcp/internal/atlassian/client"
+	"github.com/jinkp/atlassian-go-mcp/internal/localfiles"
 )
 
 // maxAttachmentBytes is the most that a file can have, to send it or to get it.
@@ -68,14 +69,11 @@ func (s *JiraService) ListAttachments(ctx context.Context, key string) ([]Attach
 	return out, nil
 }
 
-// DownloadAttachment writes a file of an issue in a folder that exists, and
-// returns its path. It never replaces a file.
-func (s *JiraService) DownloadAttachment(ctx context.Context, id, folder string) (*Attachment, string, error) {
+// DownloadAttachment writes a file of an issue in a folder, and returns the name
+// that it has there. It never replaces a file.
+func (s *JiraService) DownloadAttachment(ctx context.Context, id string, folder *os.Root) (*Attachment, string, error) {
 	if !numericID.MatchString(id) {
 		return nil, "", errors.New("jira: the ID of an attachment is a number")
-	}
-	if info, err := os.Stat(folder); !filepath.IsAbs(folder) || err != nil || !info.IsDir() {
-		return nil, "", fmt.Errorf("jira: %q is not the whole path of a folder that exists", folder)
 	}
 	var meta attachmentJSON
 	if err := s.call(ctx, http.MethodGet, "/rest/api/3/attachment/"+id, nil, &meta); err != nil {
@@ -85,6 +83,10 @@ func (s *JiraService) DownloadAttachment(ctx context.Context, id, folder string)
 		return nil, "", tooBig(meta.Size)
 	}
 	a := meta.toAttachment()
+	name := safeName(a.Filename, "attachment-"+id)
+	if localfiles.IsSecret(name) {
+		return nil, "", fmt.Errorf("jira: %s is refused: files with a name like it hold secrets", name)
+	}
 
 	// documented: 303 to the storage of the files
 	ctx = client.AllowReadRedirect(client.AllowSlowTransfer(ctx))
@@ -101,10 +103,9 @@ func (s *JiraService) DownloadAttachment(ctx context.Context, id, folder string)
 		return nil, "", err
 	}
 
-	path := filepath.Join(folder, safeName(a.Filename, "attachment-"+id))
-	f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
+	f, err := folder.OpenFile(name, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
 	if errors.Is(err, os.ErrExist) {
-		return nil, "", fmt.Errorf("jira: %s already exists, and it is not replaced: use another folder", path)
+		return nil, "", fmt.Errorf("jira: %s already exists, and it is not replaced: use another folder", name)
 	}
 	if err != nil {
 		return nil, "", fmt.Errorf("jira: creating the file: %w", err)
@@ -117,31 +118,21 @@ func (s *JiraService) DownloadAttachment(ctx context.Context, id, folder string)
 		err = closeErr
 	}
 	if err != nil {
-		_ = os.Remove(path) // this call created it
+		_ = folder.Remove(name) // this call created it
 		return nil, "", fmt.Errorf("jira: downloading the attachment: %w", err)
 	}
 	a.Size = n
-	return &a, path, nil
+	return &a, name, nil
 }
 
-// AddAttachment sends one file, by its whole path, to an issue.
-func (s *JiraService) AddAttachment(ctx context.Context, key, path string) (*Attachment, error) {
-	if !filepath.IsAbs(path) {
-		return nil, fmt.Errorf("jira: %q is not the whole path of a file", path)
-	}
-	if info, err := os.Stat(path); err != nil { // before opening: a pipe would wait
-		return nil, fmt.Errorf("jira: reading the file: %w", err)
-	} else if !info.Mode().IsRegular() {
-		return nil, fmt.Errorf("jira: %s is not a file", path)
-	}
-	f, err := os.Open(path)
-	if err != nil {
-		return nil, fmt.Errorf("jira: reading the file: %w", err)
-	}
-	defer f.Close()
+// AddAttachment sends one file to an issue, with the name that it has.
+func (s *JiraService) AddAttachment(ctx context.Context, key string, f *os.File) (*Attachment, error) {
 	info, err := f.Stat()
 	if err != nil {
 		return nil, fmt.Errorf("jira: reading the file: %w", err)
+	}
+	if !info.Mode().IsRegular() {
+		return nil, fmt.Errorf("jira: %s is not a file", f.Name())
 	}
 	if info.Size() > maxAttachmentBytes {
 		return nil, tooBig(info.Size())
@@ -150,7 +141,7 @@ func (s *JiraService) AddAttachment(ctx context.Context, key, path string) (*Att
 	// The form without the file, to send the file from the disk.
 	var form bytes.Buffer
 	w := multipart.NewWriter(&form)
-	if _, err := w.CreateFormFile("file", filepath.Base(path)); err != nil {
+	if _, err := w.CreateFormFile("file", filepath.Base(f.Name())); err != nil {
 		return nil, fmt.Errorf("jira: building the form: %w", err)
 	}
 	head := form.Len()
@@ -214,7 +205,7 @@ func safeName(name, other string) string {
 	if name == "" {
 		return other
 	}
-	if deviceName.MatchString(name) {
+	if deviceName.MatchString(name) || name[0] == '.' && !localfiles.IsSecret(name) { // or a hidden file that configures a program
 		name = "_" + name
 	}
 	return name

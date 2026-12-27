@@ -57,6 +57,16 @@ func send(text string) http.HandlerFunc {
 	return func(w http.ResponseWriter, _ *http.Request) { _, _ = io.WriteString(w, text) }
 }
 
+func openRoot(t *testing.T, folder string) *os.Root {
+	t.Helper()
+	root, err := os.OpenRoot(folder)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { root.Close() })
+	return root
+}
+
 func TestListAttachments(t *testing.T) {
 	got, err := attachmentServer(t, "a.txt", 3, nil).ListAttachments(context.Background(), "A-1")
 	if err != nil || len(got) != 1 || got[0].ID != "5" || got[0].Filename != "a.txt" || got[0].Size != 3 || got[0].Author != "Ana" {
@@ -69,18 +79,18 @@ func TestDownloadAttachmentStaysInTheFolder(t *testing.T) {
 		"a.txt": "a.txt", "informe año.pdf": "informe año.pdf",
 		"../../up.txt": "up.txt", `..\..\up.txt`: "up.txt", "/etc/passwd": "passwd", `C:\x\y.dll`: "y.dll",
 		"a.txt:stream": "a.txt_stream", "a\nb?.txt": "a_b_.txt", "..": "attachment-5", "": "attachment-5", " . ": "attachment-5",
-		"CON": "_CON", "nul.txt": "_nul.txt", "x.txt. ": "x.txt", ".bashrc": ".bashrc",
+		"CON": "_CON", "nul.txt": "_nul.txt", "x.txt. ": "x.txt", ".bashrc": "_.bashrc", "..a": "_..a",
 		strings.Repeat("ñ", 300) + ".txt": strings.Repeat("ñ", 98) + ".txt",
 	} {
 		folder := t.TempDir()
-		a, path, err := attachmentServer(t, name, 3, send("abc")).DownloadAttachment(context.Background(), "5", folder)
+		a, file, err := attachmentServer(t, name, 3, send("abc")).DownloadAttachment(context.Background(), "5", openRoot(t, folder))
 		if err != nil {
 			t.Errorf("%.40q: %v", name, err)
 			continue
 		}
-		b, _ := os.ReadFile(path)
-		if path != filepath.Join(folder, want) || string(b) != "abc" || a.Filename != name {
-			t.Errorf("%.40q: %s %q", name, path, b)
+		b, _ := os.ReadFile(filepath.Join(folder, want))
+		if file != want || string(b) != "abc" || a.Filename != name {
+			t.Errorf("%.40q: %s %q", name, file, b)
 		}
 		if all, _ := os.ReadDir(folder); len(all) != 1 {
 			t.Errorf("%.40q: %v", name, all)
@@ -95,24 +105,29 @@ func TestDownloadAttachmentRefuses(t *testing.T) {
 		t.Fatal(err)
 	}
 	svc := attachmentServer(t, "a.txt", 3, send("abc"))
-	if _, _, err := svc.DownloadAttachment(context.Background(), "5", folder); err == nil || !strings.Contains(err.Error(), "exists") {
+	if _, _, err := svc.DownloadAttachment(context.Background(), "5", openRoot(t, folder)); err == nil || !strings.Contains(err.Error(), "exists") {
 		t.Errorf("%v", err)
 	}
 	if b, _ := os.ReadFile(old); string(b) != "mine" {
 		t.Errorf("the file was replaced: %q", b)
 	}
-	for _, f := range []string{"", "relative", old, filepath.Join(folder, "none")} {
-		if _, _, err := svc.DownloadAttachment(context.Background(), "5", f); err == nil || !strings.Contains(err.Error(), "folder") {
-			t.Errorf("%q: %v", f, err)
-		}
-	}
 	for _, id := range []string{"", "../5", "x"} {
-		if _, _, err := svc.DownloadAttachment(context.Background(), id, folder); err == nil {
+		if _, _, err := svc.DownloadAttachment(context.Background(), id, openRoot(t, folder)); err == nil {
 			t.Errorf("%q: no error", id)
 		}
 	}
-	if _, _, err := svc.DownloadAttachment(context.Background(), "6", t.TempDir()); !errors.Is(err, jira.ErrNotFound) {
+	if _, _, err := svc.DownloadAttachment(context.Background(), "6", openRoot(t, t.TempDir())); !errors.Is(err, jira.ErrNotFound) {
 		t.Errorf("%v", err)
+	}
+}
+
+func TestDownloadAttachmentRefusesNamesOfSecrets(t *testing.T) {
+	for _, name := range []string{".env", "id_rsa", "x.pem"} {
+		folder := t.TempDir()
+		_, _, err := attachmentServer(t, name, 3, send("abc")).DownloadAttachment(context.Background(), "5", openRoot(t, folder))
+		if all, _ := os.ReadDir(folder); err == nil || !strings.Contains(err.Error(), "secrets") || len(all) != 0 {
+			t.Errorf("%s: %v, %v", name, err, all)
+		}
 	}
 }
 
@@ -134,7 +149,7 @@ func TestDownloadAttachmentLeavesNoPart(t *testing.T) {
 		"refused":             {3, func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusGone) }, "410"},
 	} {
 		folder := t.TempDir()
-		_, _, err := attachmentServer(t, "a.txt", c.size, c.storage).DownloadAttachment(context.Background(), "5", folder)
+		_, _, err := attachmentServer(t, "a.txt", c.size, c.storage).DownloadAttachment(context.Background(), "5", openRoot(t, folder))
 		if err == nil || !strings.Contains(err.Error(), c.want) {
 			t.Errorf("%s: %v", name, err)
 		}
@@ -168,17 +183,28 @@ func TestAddAttachment(t *testing.T) {
 		}
 		fmt.Fprintf(w, `[{"id":"8","filename":%q,"size":%d}]`, h.Filename, len(b))
 	})
-	a, err := svc.AddAttachment(context.Background(), "A-1", path)
+	f, err := os.Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	a, err := svc.AddAttachment(context.Background(), "A-1", f)
 	if err != nil || a.ID != "8" || a.Size != 11 || calls != 1 {
 		t.Errorf("%+v %v", a, err)
 	}
 
 	old := jira.SetMaxAttachmentBytes(10)
 	defer jira.SetMaxAttachmentBytes(old)
-	for p, want := range map[string]string{path: "too big", filepath.Dir(path): "not a file", "relative.txt": "whole path", "": "whole path", path + "x": ""} {
-		if _, err := svc.AddAttachment(context.Background(), "A-1", p); err == nil || !strings.Contains(err.Error(), want) {
-			t.Errorf("%s: %v", p, err)
-		}
+	if _, err := svc.AddAttachment(context.Background(), "A-1", f); err == nil || !strings.Contains(err.Error(), "too big") {
+		t.Errorf("%v", err)
+	}
+	folder, err := os.Open(filepath.Dir(path))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer folder.Close()
+	if _, err := svc.AddAttachment(context.Background(), "A-1", folder); err == nil || !strings.Contains(err.Error(), "not a file") {
+		t.Errorf("%v", err)
 	}
 	if calls != 1 {
 		t.Errorf("%d calls", calls)

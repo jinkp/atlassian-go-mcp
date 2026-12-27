@@ -8,6 +8,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"os"
 	"strconv"
 
 	"github.com/jinkp/atlassian-go-mcp/internal/atlassian/client"
@@ -35,8 +36,8 @@ type Service interface {
 	AddWorklog(ctx context.Context, key string, req AddWorklogRequest) (*Worklog, error)
 	GetIssueTypeMetadata(ctx context.Context, projectKey string) ([]IssueTypeMeta, error)
 	ListAttachments(ctx context.Context, key string) ([]Attachment, error)
-	DownloadAttachment(ctx context.Context, id, folder string) (a *Attachment, path string, err error)
-	AddAttachment(ctx context.Context, key, path string) (*Attachment, error)
+	DownloadAttachment(ctx context.Context, id string, folder *os.Root) (a *Attachment, file string, err error)
+	AddAttachment(ctx context.Context, key string, file *os.File) (*Attachment, error)
 	UpdateComment(ctx context.Context, key, id, body string) (before, now *Comment, err error)
 	GetChangelog(ctx context.Context, key string, maxResults int) (changes []Change, total int, err error)
 }
