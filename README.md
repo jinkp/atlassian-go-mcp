@@ -3,7 +3,7 @@
 A Go platform that exposes Atlassian Cloud APIs via **three binaries**:
 
 - **`atlassian`** — CLI for humans (50+ commands)
-- **`atlassian-mcp`** — MCP server for AI agents (37 tools — Claude Code, OpenCode, Cursor, etc.)
+- **`atlassian-mcp`** — MCP server for AI agents (80 tools — Claude Code, OpenCode, Cursor, etc.)
 - **`atlassian-api`** — REST API server for dashboards and integrations (31 endpoints)
 
 ---
@@ -42,21 +42,21 @@ atlassian-mcp version --check
 | Binary | Location | Description |
 |--------|----------|-------------|
 | `atlassian.exe` | `~/.mcp/atlassian/` | CLI — 50+ commands |
-| `atlassian-mcp.exe` | `~/.mcp/atlassian/` | MCP server — 37 tools |
+| `atlassian-mcp.exe` | `~/.mcp/atlassian/` | MCP server — 80 tools |
 | `atlassian-api.exe` | `~/.mcp/atlassian/` | REST API — 31 endpoints |
 
 ### Selective module loading (MCP)
 
-By default the MCP server exposes all 60 tools. Use `--enable` to limit scope:
+By default the MCP server exposes 68 tools: all the modules except `confluence`. Use `--enable` to change it:
 
 ```powershell
-atlassian-mcp mcp --enable jira              # 7 tools (Jira only)
-atlassian-mcp mcp --enable jira-read         # 4 read-only tools
-atlassian-mcp mcp --enable jira,agile        # 15 tools
+atlassian-mcp mcp --enable jira              # 14 tools (Jira only)
+atlassian-mcp mcp --enable jira-read         # 8 read-only tools
+atlassian-mcp mcp --enable jira,agile        # 22 tools
 atlassian-mcp mcp --enable goals,metrics     # 10 tools
-atlassian-mcp mcp --enable bitbucket         # 21 tools (Bitbucket only)
-atlassian-mcp mcp --enable bitbucket-read    # 12 read-only tools
-atlassian-mcp mcp --enable all               # 60 tools (default)
+atlassian-mcp mcp --enable bitbucket         # 22 tools (Bitbucket only)
+atlassian-mcp mcp --enable bitbucket-read    # 13 read-only tools
+atlassian-mcp mcp --enable all               # 80 tools (with Confluence)
 ```
 
 Available modules: `jira`, `agile`, `goals`, `metrics`, `releases`, `projects`,
@@ -311,7 +311,7 @@ atlassian bitbucket pr open <id>        # open the PR in your browser
 
 ---
 
-## MCP Server — 60 Tools
+## MCP Server — 80 Tools
 
 ```bash
 # Start server
@@ -321,28 +321,35 @@ atlassian bitbucket pr open <id>        # open the PR in your browser
 ENABLE_WRITE=true ./atlassian-mcp mcp
 ```
 
-### Jira Read (2)
+### Jira Read (8)
 | Tool | Args | Description |
 |------|------|-------------|
 | `get_jira_issue` | `issue_key` (req) | Get issue by key |
 | `search_jira_issues` | `jql` (req), `max_results` (opt, default 50, at most 1000) | Search with JQL; `more_results: true` (and `total: null`) when there are more than `max_results`. Asking for more than 1000 returns the first 1000 with `max_results: 1000`: to get the others, use a narrower `jql` |
+| `get_jira_transitions` | `issue_key` (req) | List workflow transitions |
+| `get_jira_epics` | `project_key` (req), `max_results` (opt, default 50, at most 1000) | List epics; `more_results` as in `search_jira_issues`. Beyond 1000, use `search_jira_issues` with a narrower `jql` |
+| `lookup_jira_account_id` | `query` (req), `max_results` (opt, default 10) | Search users by display name or email |
+| `get_issue_comments` | `issue_key` (req), `max_results` (opt, default 50) | List comments of an issue |
+| `get_issue_link_types` | — | List the issue link types |
+| `get_issue_type_metadata` | `project_key` (req) | List the issue types of a project |
 
-### Jira Write (4) — `ENABLE_WRITE=true`
+### Jira Write (6) — `ENABLE_WRITE=true`
 | Tool | Args | Description |
 |------|------|-------------|
 | `create_jira_issue` | `project_key`, `issue_type`, `summary` (req); `description`, `assignee_id`, `priority`, `labels` (opt) | Create issue |
 | `update_jira_issue` | `issue_key` (req); `summary`, `description`, `assignee_id`, `priority` (opt) | Update fields |
-| `get_jira_transitions` | `issue_key` (req) | List workflow transitions |
 | `transition_jira_issue` | `issue_key`, `transition_id` (req) | Apply transition |
+| `add_comment_to_issue` | `issue_key`, `body` (req) | Add a comment |
+| `link_issues` | `link_type`, `inward_issue`, `outward_issue` (req) | Link two issues |
+| `add_worklog` | `issue_key`, `time_spent` (req); `comment`, `started` (opt) | Log time spent |
 
-### Agile Read (5)
+### Agile Read (4)
 | Tool | Args | Description |
 |------|------|-------------|
 | `get_jira_boards` | `project_key` (req), `max_results` (opt) | List boards |
 | `get_jira_sprints` | `board_id` (req), `state` (opt), `max_results` (opt) | List sprints |
 | `get_active_sprint` | `board_id` (req) | Get active sprint |
 | `get_sprint_issues` | `sprint_id` (req), `max_results` (opt, default 50, at most 1000) | Issues in sprint; `more_results` as in `search_jira_issues`. Beyond 1000, use `search_jira_issues` with `sprint = <id> AND ...` |
-| `get_jira_epics` | `project_key` (req), `max_results` (opt, default 50, at most 1000) | List epics; `more_results` as in `search_jira_issues` |
 
 ### Agile Write (4) — `ENABLE_WRITE=true`
 | Tool | Args | Description |
@@ -358,24 +365,34 @@ ENABLE_WRITE=true ./atlassian-mcp mcp
 | `get_site_id` | `subdomain` (req, e.g. `myorg`) | Get Atlassian cloud ID |
 | `get_goal` | `goal_id` (req, ARI) | Get goal by ID |
 | `search_goals` | `site_id` (req), `search_string` (opt), `max_results` (opt), `cursor` (opt) | Search goals |
-| `get_goal_metrics` | `goal_id` (req) | List metric targets for a goal |
 
-### Goals Write (5) — `ENABLE_WRITE=true`
+### Goals Write (3) — `ENABLE_WRITE=true`
 | Tool | Args | Description |
 |------|------|-------------|
 | `update_goal_status` | `goal_id`, `status` (req: `on_track`/`off_track`/`at_risk`); `score` (opt), `summary` (opt) | Post check-in |
 | `create_goal` | `site_id`, `name`, `goal_type_id`, `target_date` (req); `confidence` (opt), `description` (opt) | Create goal |
 | `edit_goal` | `goal_id` (req); `name`, `target_date`, `confidence`, `archive` (opt) | Edit goal fields |
+
+### Metrics Read (1)
+| Tool | Args | Description |
+|------|------|-------------|
+| `get_goal_metrics` | `goal_id` (req) | List metric targets for a goal |
+
+### Metrics Write (3) — `ENABLE_WRITE=true`
+| Tool | Args | Description |
+|------|------|-------------|
 | `create_metric` | `goal_id`, `name`, `metric_type`, `start_value`, `target_value`, `initial_value` (req) | Create metric |
 | `update_metric_value` | `metric_id` (req), `value` (req); `time` (opt) | Record metric value |
 | `update_metric_target` | `metric_target_id` (req); `current_value`, `start_value`, `target_value` (opt) | Update targets |
 
-### Releases Read (3)
+### Releases Read (5)
 | Tool | Args | Description |
 |------|------|-------------|
 | `search_releases` | `project_key` (req) | List releases for project |
 | `get_release` | `release_id` (req) | Get release by ID |
 | `get_release_issues` | `release_id` (req) | Issue counts for release |
+| `validate_release_for_deploy` | `project_key`, `release_name` (req); `rules` (opt) | Check whether the issues of a release are ready to deploy |
+| `generate_release_notes` | `project_key`, `release_name` (req) | Markdown release notes grouped by issue type |
 
 ### Releases Write (2) — `ENABLE_WRITE=true`
 | Tool | Args | Description |
@@ -402,16 +419,36 @@ ENABLE_WRITE=true ./atlassian-mcp mcp
 | `get_team` | `team_id` (req) | Get team by ID |
 | `get_team_members` | `team_id` (req), `max_results` (opt, default 50) | List team members |
 
-### Bitbucket Read (12)
-`bb_list_repos`, `bb_list_prs`, `bb_get_pr`, `bb_get_pr_comments`,
-`bb_get_pr_commits`, `bb_get_pr_files`, `bb_get_pr_diff`, `bb_get_pr_checks`,
-`bb_get_pr_reviewers`, `bb_list_branches`, `bb_list_stale_branches`,
-`bb_list_pipelines` — all take optional `workspace`/`repo` (fall back to env).
+### Bitbucket Read (13)
+`bb_list_repos`, `bb_list_prs`, `bb_get_pr`, `bb_pr_comments`,
+`bb_pr_commits`, `bb_pr_files`, `bb_pr_diff`, `bb_pr_checks`,
+`bb_pr_reviewers`, `bb_list_branches`, `bb_stale_branches`,
+`bb_list_pipelines`, `bb_get_file` (`path` and `revision` req) — all take optional `workspace`/`repo` (fall back to env).
 
 ### Bitbucket Write (9) — `ENABLE_WRITE=true`
 `bb_create_pr`, `bb_comment_pr`, `bb_update_pr`, `bb_approve_pr`,
-`bb_decline_pr`, `bb_merge_pr`, `bb_create_task`, `bb_resolve_task`,
+`bb_decline_pr`, `bb_merge_pr`, `bb_create_pr_task`, `bb_resolve_pr_task`,
 `bb_run_pipeline`.
+
+### Confluence Read (8) — only with `--enable all` or `--enable ...,confluence`
+| Tool | Args | Description |
+|------|------|-------------|
+| `get_confluence_page` | `page_id` (req); `body_format` (opt) | Get page by ID |
+| `get_pages_in_space` | `space_id` (req); `limit`, `cursor` (opt) | List pages of a space |
+| `get_confluence_spaces` | `keys`, `type`, `limit`, `cursor` (opt) | List spaces |
+| `get_page_descendants` | `page_id` (req); `limit`, `cursor` (opt) | List pages below a page |
+| `get_page_footer_comments` | `page_id` (req); `limit`, `cursor` (opt) | List footer comments |
+| `get_page_inline_comments` | `page_id` (req); `limit`, `cursor` (opt) | List inline comments |
+| `get_comment_children` | `comment_id` (req); `limit`, `cursor` (opt) | List replies to a comment |
+| `search_confluence` | `cql` (req); `limit` (opt) | Search with CQL |
+
+### Confluence Write (4) — `ENABLE_WRITE=true`
+| Tool | Args | Description |
+|------|------|-------------|
+| `create_confluence_page` | `space_id`, `title`, `body` (req); `parent_id`, `status` (opt) | Create page |
+| `update_confluence_page` | `page_id`, `title`, `body` (req); `version_number`, `status` (opt) | Update page |
+| `create_footer_comment` | `page_id`, `body` (req); `parent_comment_id` (opt) | Comment on a page |
+| `create_inline_comment` | `page_id`, `body`, `text_selection` (req); `text_selection_match_count`, `text_selection_match_index` (opt) | Comment on selected text |
 
 ---
 
@@ -571,7 +608,7 @@ atlassian-go-mcp/
 │   │   ├── projects/            # list, get, search, update
 │   │   └── teams/               # list, get, members
 │   ├── mcp/
-│   │   └── main.go              # MCP stdio server (37 tools)
+│   │   └── main.go              # MCP stdio server (80 tools)
 │   └── api/
 │       └── main.go              # REST API server (31 endpoints)
 ├── internal/
