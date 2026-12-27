@@ -238,8 +238,8 @@ func TestAgileGetSprintIssues(t *testing.T) {
 
 func TestAgileGetSprintIssues_SaysWhenThereAreMore(t *testing.T) {
 	for want, result := range map[string]*agile.SprintIssueResult{
-		`"total":null,"more_results":true`: {Issues: []agile.SprintIssue{{Key: "PROJ-1"}}, MoreResults: true},
-		`"total":1,"more_results":false`:   {Issues: []agile.SprintIssue{{Key: "PROJ-1"}}, Total: new(1)},
+		`"total":null,"max_results":50,"more_results":true`: {Issues: []agile.SprintIssue{{Key: "PROJ-1"}}, MaxResults: 50, MoreResults: true},
+		`"total":1,"max_results":50,"more_results":false`:   {Issues: []agile.SprintIssue{{Key: "PROJ-1"}}, MaxResults: 50, Total: new(1)},
 	} {
 		h := NewAgileHandler(&mockAgileService{getSprintIssuesFunc: func(context.Context, int, int) (*agile.SprintIssueResult, error) { return result, nil }}, audit.NewNoopLogger())
 		mux := http.NewServeMux()

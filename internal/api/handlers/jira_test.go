@@ -234,8 +234,8 @@ func TestJiraSearchIssues(t *testing.T) {
 
 func TestJiraSearchIssues_SaysWhenThereAreMore(t *testing.T) {
 	for want, result := range map[string]*jira.SearchResult{
-		`"total":null,"more_results":true`: {Issues: []jira.Issue{{Key: "PROJ-1"}}, MoreResults: true},
-		`"total":1,"more_results":false`:   {Issues: []jira.Issue{{Key: "PROJ-1"}}, Total: new(1)},
+		`"total":null,"max_results":1000,"more_results":true`: {Issues: []jira.Issue{{Key: "PROJ-1"}}, MaxResults: 1000, MoreResults: true},
+		`"total":1,"max_results":50,"more_results":false`:     {Issues: []jira.Issue{{Key: "PROJ-1"}}, MaxResults: 50, Total: new(1)},
 	} {
 		h := NewJiraHandler(&mockJiraService{searchIssuesFunc: func(context.Context, string, int) (*jira.SearchResult, error) { return result, nil }}, audit.NewNoopLogger())
 		w := httptest.NewRecorder()

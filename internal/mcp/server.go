@@ -16,6 +16,7 @@ import (
 	confluence "github.com/jinkp/atlassian-go-mcp/internal/atlassian/confluence"
 	"github.com/jinkp/atlassian-go-mcp/internal/atlassian/goals"
 	jira "github.com/jinkp/atlassian-go-mcp/internal/atlassian/jira"
+	"github.com/jinkp/atlassian-go-mcp/internal/atlassian/paging"
 	"github.com/jinkp/atlassian-go-mcp/internal/atlassian/projects"
 	"github.com/jinkp/atlassian-go-mcp/internal/atlassian/releases"
 	"github.com/jinkp/atlassian-go-mcp/internal/atlassian/teams"
@@ -81,6 +82,13 @@ func LogStartupDiagnostics(w io.Writer, fs *features.FeatureSet) {
 	fmt.Fprintf(w, "[atlassian-mcp] tools: %d/%d registered\n", enabled, total)
 }
 
+// incompleteList is the description of a tool whose list may not be complete.
+// narrower is what to use when max_results is already the maximum.
+func incompleteList(what, narrower string) string {
+	return fmt.Sprintf("%s When more_results is true the list is not complete (total is null): "+
+		"raise max_results, at most %d, to get more; at that maximum, use %s", what, paging.MaxItems, narrower)
+}
+
 // NewAtlassianServer creates a configured MCPServer with Atlassian tools registered
 // according to the provided FeatureSet. A nil FeatureSet enables all 79 tools (backward compat).
 // log receives an entry for every write operation (after WriteGuardCheck passes).
@@ -109,7 +117,7 @@ func NewAtlassianServer(svc jira.Service, agileSvc agile.AgileService, goalsSvc 
 		s.AddTool(
 			mcp.NewTool(
 				"search_jira_issues",
-				mcp.WithDescription("Search Jira issues with JQL. When more_results is true the list is not complete (total is null): raise max_results to get more"),
+				mcp.WithDescription(incompleteList("Search Jira issues with JQL.", "a narrower jql")),
 				mcp.WithString(
 					"jql",
 					mcp.Required(),
@@ -117,7 +125,7 @@ func NewAtlassianServer(svc jira.Service, agileSvc agile.AgileService, goalsSvc 
 				),
 				mcp.WithNumber(
 					"max_results",
-					mcp.Description("Maximum number of results to return (default 50)"),
+					mcp.Description(fmt.Sprintf("Maximum number of results to return (default 50, at most %d)", paging.MaxItems)),
 				),
 			),
 			ToolSearchJiraIssues(svc),
@@ -139,7 +147,7 @@ func NewAtlassianServer(svc jira.Service, agileSvc agile.AgileService, goalsSvc 
 		s.AddTool(
 			mcp.NewTool(
 				"get_jira_epics",
-				mcp.WithDescription("List epics for a Jira project. When more_results is true the list is not complete (total is null): raise max_results to get more"),
+				mcp.WithDescription(incompleteList("List epics for a Jira project.", "search_jira_issues with a narrower jql")),
 				mcp.WithString(
 					"project_key",
 					mcp.Required(),
@@ -147,7 +155,7 @@ func NewAtlassianServer(svc jira.Service, agileSvc agile.AgileService, goalsSvc 
 				),
 				mcp.WithNumber(
 					"max_results",
-					mcp.Description("Maximum number of epics to return (default 50)"),
+					mcp.Description(fmt.Sprintf("Maximum number of epics to return (default 50, at most %d)", paging.MaxItems)),
 				),
 			),
 			ToolGetJiraEpics(svc),
@@ -425,7 +433,7 @@ func NewAtlassianServer(svc jira.Service, agileSvc agile.AgileService, goalsSvc 
 		s.AddTool(
 			mcp.NewTool(
 				"get_sprint_issues",
-				mcp.WithDescription("List issues in a sprint. When more_results is true the list is not complete (total is null): raise max_results to get more"),
+				mcp.WithDescription(incompleteList("List issues in a sprint.", "search_jira_issues with a narrower jql (sprint = <id> AND ...)")),
 				mcp.WithNumber(
 					"sprint_id",
 					mcp.Required(),
@@ -433,7 +441,7 @@ func NewAtlassianServer(svc jira.Service, agileSvc agile.AgileService, goalsSvc 
 				),
 				mcp.WithNumber(
 					"max_results",
-					mcp.Description("Maximum number of issues to return (default 50)"),
+					mcp.Description(fmt.Sprintf("Maximum number of issues to return (default 50, at most %d)", paging.MaxItems)),
 				),
 			),
 			ToolGetJiraSprintIssues(agileSvc),

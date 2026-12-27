@@ -166,6 +166,7 @@ func (s *AgileJiraService) GetSprintIssues(ctx context.Context, sprintID int, ma
 	if maxResults <= 0 {
 		maxResults = defaultMaxResults
 	}
+	maxResults = min(maxResults, paging.MaxItems)
 	issues, more, err := paging.Collect(maxResults, func(token string, size int) (paging.Page[SprintIssue], error) {
 		return s.sprintIssuesPage(ctx, sprintID, token, size)
 	})

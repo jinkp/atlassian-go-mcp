@@ -48,14 +48,15 @@ func NewSprintIssuesCmd(svc agile.AgileService) *cobra.Command {
 
 			fmt.Fprintln(cmd.OutOrStdout(), string(data))
 			if result.MoreResults {
-				cliutil.MoreResults(cmd, len(result.Issues))
+				cliutil.MoreResults(cmd, len(result.Issues), result.MaxResults,
+					fmt.Sprintf("a narrower search: atlassian jira search --jql \"sprint = %d AND ...\"", sprintID))
 			}
 			return nil
 		},
 	}
 
 	cmd.Flags().IntVar(&sprintID, "sprint-id", 0, "Sprint ID (required)")
-	cmd.Flags().IntVar(&maxResults, "max-results", 50, "Maximum number of issues to return")
+	cmd.Flags().IntVar(&maxResults, "max-results", 50, cliutil.MaxResultsUsage("issues"))
 	cmd.Flags().StringVarP(&outputFormat, "output", "o", "table", "Output format: table, json, yaml")
 	_ = cmd.MarkFlagRequired("sprint-id")
 	return cmd

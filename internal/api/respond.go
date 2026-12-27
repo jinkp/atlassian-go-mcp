@@ -42,6 +42,7 @@ type ListResponse struct {
 type PageResponse struct {
 	Items       any  `json:"items"`
 	Total       *int `json:"total"`
+	MaxResults  int  `json:"max_results"` // the limit applied
 	MoreResults bool `json:"more_results"`
 }
 

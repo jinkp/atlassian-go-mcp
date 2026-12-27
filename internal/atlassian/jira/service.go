@@ -676,6 +676,7 @@ func (s *JiraService) SearchIssues(ctx context.Context, jql string, maxResults i
 	if maxResults <= 0 {
 		maxResults = defaultMaxResults
 	}
+	maxResults = min(maxResults, paging.MaxItems)
 	issues, more, err := paging.Collect(maxResults, func(token string, size int) (paging.Page[Issue], error) {
 		return s.searchPage(ctx, jql, token, size)
 	})

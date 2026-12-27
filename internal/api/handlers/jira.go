@@ -49,7 +49,7 @@ func (h *JiraHandler) SearchIssues(w http.ResponseWriter, r *http.Request) {
 		api.RespondError(w, status, err.Error(), code)
 		return
 	}
-	api.RespondJSON(w, http.StatusOK, api.PageResponse{Items: result.Issues, Total: result.Total, MoreResults: result.MoreResults})
+	api.RespondJSON(w, http.StatusOK, api.PageResponse{Items: result.Issues, Total: result.Total, MaxResults: result.MaxResults, MoreResults: result.MoreResults})
 }
 
 // createIssueBody is the JSON request body for CreateIssue.

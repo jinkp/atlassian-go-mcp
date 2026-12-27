@@ -49,14 +49,14 @@ func NewSearchCmd(svc jira.Service) *cobra.Command {
 
 			fmt.Fprintln(cmd.OutOrStdout(), string(data))
 			if result.MoreResults {
-				cliutil.MoreResults(cmd, len(result.Issues))
+				cliutil.MoreResults(cmd, len(result.Issues), result.MaxResults, "a narrower --jql")
 			}
 			return nil
 		},
 	}
 
 	cmd.Flags().StringVar(&jqlQuery, "jql", "", "JQL query string (required)")
-	cmd.Flags().IntVar(&maxResults, "max-results", 50, "Maximum number of results to return")
+	cmd.Flags().IntVar(&maxResults, "max-results", 50, cliutil.MaxResultsUsage("results"))
 	cmd.Flags().StringVarP(&outputFormat, "output", "o", "table", "Output format: table, json, yaml")
 
 	return cmd

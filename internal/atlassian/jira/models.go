@@ -48,12 +48,12 @@ type Issue struct {
 	CustomFields map[string]interface{}
 }
 
-// SearchResult holds the results of a search, up to the limit asked for.
+// SearchResult holds the results of a search, up to the limit applied.
 type SearchResult struct {
 	Issues      []Issue
 	Total       *int // nil when MoreResults: Jira does not say how many there are
 	StartAt     int  // always 0: the list starts at the first result
-	MaxResults  int  // the limit asked for
+	MaxResults  int  // the limit applied: what was asked for, or paging.MaxItems
 	MoreResults bool // the search has results after these
 }
 

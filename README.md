@@ -202,7 +202,7 @@ CLI for humans MCP for agents REST API
 ```bash
 # Read
 atlassian jira get <KEY>
-atlassian jira search --jql "project=PROJ AND status='In Progress'"
+atlassian jira search --jql "project=PROJ AND status='In Progress'" [--max-results 50]   # at most 1000
 
 # Write
 atlassian jira create --project PROJ --type Bug --summary "..." \
@@ -219,7 +219,7 @@ atlassian jira transition <KEY> --transition-id 31
 atlassian agile boards --project PROJ
 atlassian agile sprints --board-id 10 [--state active|future|closed]
 atlassian agile sprint active --board-id 10
-atlassian agile sprint issues --sprint-id 42
+atlassian agile sprint issues --sprint-id 42 [--max-results 50]   # at most 1000
 
 # Write
 atlassian agile sprint create --board-id 10 --name "Sprint 9" [--start "..."] [--end "..."]
@@ -325,7 +325,7 @@ ENABLE_WRITE=true ./atlassian-mcp mcp
 | Tool | Args | Description |
 |------|------|-------------|
 | `get_jira_issue` | `issue_key` (req) | Get issue by key |
-| `search_jira_issues` | `jql` (req), `max_results` (opt, default 50) | Search with JQL; `more_results: true` (and `total: null`) when there are more than `max_results` |
+| `search_jira_issues` | `jql` (req), `max_results` (opt, default 50, at most 1000) | Search with JQL; `more_results: true` (and `total: null`) when there are more than `max_results`. Asking for more than 1000 returns the first 1000 with `max_results: 1000`: to get the others, use a narrower `jql` |
 
 ### Jira Write (4) — `ENABLE_WRITE=true`
 | Tool | Args | Description |
@@ -341,8 +341,8 @@ ENABLE_WRITE=true ./atlassian-mcp mcp
 | `get_jira_boards` | `project_key` (req), `max_results` (opt) | List boards |
 | `get_jira_sprints` | `board_id` (req), `state` (opt), `max_results` (opt) | List sprints |
 | `get_active_sprint` | `board_id` (req) | Get active sprint |
-| `get_sprint_issues` | `sprint_id` (req), `max_results` (opt, default 50) | Issues in sprint; `more_results: true` (and `total: null`) when there are more than `max_results` |
-| `get_jira_epics` | `project_key` (req), `max_results` (opt, default 50) | List epics; `more_results` as in `search_jira_issues` |
+| `get_sprint_issues` | `sprint_id` (req), `max_results` (opt, default 50, at most 1000) | Issues in sprint; `more_results` as in `search_jira_issues`. Beyond 1000, use `search_jira_issues` with `sprint = <id> AND ...` |
+| `get_jira_epics` | `project_key` (req), `max_results` (opt, default 50, at most 1000) | List epics; `more_results` as in `search_jira_issues` |
 
 ### Agile Write (4) — `ENABLE_WRITE=true`
 | Tool | Args | Description |
@@ -431,7 +431,7 @@ GET  /health
 
 # Jira
 GET  /jira/issues/{key}
-GET  /jira/issues?jql=...&maxResults=50    (more_results says if there are others)
+GET  /jira/issues?jql=...&maxResults=50    (at most 1000; max_results is the limit applied, more_results says if there are others)
 POST /jira/issues                          (X-Enable-Write: true)
 PUT  /jira/issues/{key}                    (X-Enable-Write: true)
 GET  /jira/issues/{key}/transitions

@@ -8,6 +8,10 @@ import (
 )
 
 const (
+	// MaxItems is the most items that one call returns, whatever limit it asks
+	// for: a larger one would mean many requests to Jira in a row. The CLI, the
+	// MCP tools and REST share it, because the services apply it.
+	MaxItems = 1000
 	// PageSize is the most that one request asks for. Jira may return less.
 	PageSize = 100
 	// maxPages is a guard against a list that never ends.

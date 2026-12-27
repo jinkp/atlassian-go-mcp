@@ -35,7 +35,7 @@ type SprintIssueResult struct {
 	Issues      []SprintIssue `json:"issues"`
 	Total       *int          `json:"total"`        // nil when MoreResults: Jira does not say how many there are
 	StartAt     int           `json:"start_at"`     // always 0: the list starts at the first issue
-	MaxResults  int           `json:"max_results"`  // the limit asked for
+	MaxResults  int           `json:"max_results"`  // the limit applied: what was asked for, or paging.MaxItems
 	MoreResults bool          `json:"more_results"` // the sprint has issues after these
 }
 

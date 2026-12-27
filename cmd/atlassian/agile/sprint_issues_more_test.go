@@ -28,7 +28,7 @@ func TestSprintIssuesCmd_SaysWhenThereAreMore(t *testing.T) {
 			}
 			want := ""
 			if more {
-				want = "more results: yes (these are the first 1; raise --max-results to get more)\n"
+				want = "more results: yes (these are the first 1; raise --max-results, at most 1000, to get more)\n"
 			}
 			if errOut.String() != want || !strings.Contains(out.String(), "P-1") || strings.Contains(out.String(), "more results:") {
 				t.Errorf("%s, more %v: stdout %q, stderr %q", format, more, out.String(), errOut.String())
@@ -37,5 +37,25 @@ func TestSprintIssuesCmd_SaysWhenThereAreMore(t *testing.T) {
 				t.Errorf("more %v: %s", more, out.String())
 			}
 		}
+	}
+}
+
+func TestSprintIssuesCmd_SaysTheMaximum(t *testing.T) {
+	cmd := agilecmd.NewSprintIssuesCmd(&mockAgileService{getSprintIssuesFunc: func(context.Context, int, int) (*agilesvc.SprintIssueResult, error) {
+		return &agilesvc.SprintIssueResult{Issues: make([]agilesvc.SprintIssue, 1000), MaxResults: 1000, MoreResults: true}, nil
+	}})
+	if usage := cmd.Flag("max-results").Usage; !strings.Contains(usage, "at most 1000") {
+		t.Errorf("usage of --max-results: %q", usage)
+	}
+	var out, errOut bytes.Buffer
+	cmd.SetOut(&out)
+	cmd.SetErr(&errOut)
+	cmd.SetArgs([]string{"--sprint-id", "10", "--max-results", "5000", "-o", "json"})
+	if err := cmd.Execute(); err != nil {
+		t.Fatal(err)
+	}
+	want := "more results: yes (these are the first 1000, the maximum of one call; to get the others, use a narrower search: atlassian jira search --jql \"sprint = 10 AND ...\")\n"
+	if errOut.String() != want {
+		t.Errorf("stderr %q, want %q", errOut.String(), want)
 	}
 }
