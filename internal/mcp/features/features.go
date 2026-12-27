@@ -65,7 +65,8 @@ var allModules = []string{
 //             bb_stale_branches, bb_list_pipelines, bb_get_file,
 //             bb_pipeline_steps, bb_pipeline_log (15 read)
 //             bb_create_pr, bb_comment_pr, bb_update_pr, bb_approve_pr, bb_decline_pr,
-//             bb_merge_pr, bb_run_pipeline, bb_create_pr_task, bb_resolve_pr_task (9 write)
+//             bb_merge_pr, bb_run_pipeline, bb_create_pr_task, bb_resolve_pr_task,
+//             bb_request_changes (10 write)
 // confluence: get_confluence_page, get_pages_in_space, get_confluence_spaces,
 //             get_page_descendants, get_page_footer_comments, get_page_inline_comments,
 //             get_comment_children, search_confluence (8 read)
@@ -79,7 +80,7 @@ var moduleToolCounts = map[string][2]int{
 	ModuleReleases:   {5, 2},
 	ModuleProjects:   {3, 1},
 	ModuleTeams:      {3, 0},
-	ModuleBitbucket:  {15, 9},
+	ModuleBitbucket:  {15, 10},
 	ModuleConfluence: {8, 4},
 }
 

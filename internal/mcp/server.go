@@ -1251,6 +1251,14 @@ func NewAtlassianServer(svc jira.Service, agileSvc agile.AgileService, goalsSvc 
 		)
 
 		s.AddTool(
+			mcp.NewTool("bb_request_changes",
+				mcp.WithDescription("Request changes on a Bitbucket pull request, as a reviewer. Say which ones with bb_comment_pr. Requires ENABLE_WRITE=true."),
+				wsDesc, repoDesc, prIDDesc,
+			),
+			ToolBitbucketRequestChanges(bitbucketSvc, log),
+		)
+
+		s.AddTool(
 			mcp.NewTool("bb_decline_pr",
 				mcp.WithDescription("Decline (reject) a Bitbucket pull request. Requires ENABLE_WRITE=true."),
 				wsDesc, repoDesc, prIDDesc,

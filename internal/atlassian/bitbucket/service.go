@@ -53,6 +53,7 @@ type BitbucketService interface {
 	AddPRComment(ctx context.Context, workspace, repo string, id int, message string) (*PullRequestComment, error)
 	UpdatePullRequest(ctx context.Context, workspace, repo string, id int, req UpdatePRRequest) (*PullRequest, error)
 	ApprovePullRequest(ctx context.Context, workspace, repo string, id int) error
+	RequestChanges(ctx context.Context, workspace, repo string, id int) error
 	DeclinePullRequest(ctx context.Context, workspace, repo string, id int) error
 	MergePullRequest(ctx context.Context, workspace, repo string, id int, strategy, message string) (*PullRequest, error)
 	CreatePRTask(ctx context.Context, workspace, repo string, id int, message string) (*PullRequestTask, error)
@@ -439,6 +440,11 @@ func (s *BitbucketCloudService) UpdatePullRequest(ctx context.Context, workspace
 // ApprovePullRequest approves a pull request. Idempotent: re-approving is safe.
 func (s *BitbucketCloudService) ApprovePullRequest(ctx context.Context, workspace, repo string, id int) error {
 	return s.sendJSON(ctx, http.MethodPost, fmt.Sprintf("/repositories/%s/%s/pullrequests/%d/approve", workspace, repo, id), map[string]any{}, nil)
+}
+
+// RequestChanges marks a pull request as one that needs changes.
+func (s *BitbucketCloudService) RequestChanges(ctx context.Context, workspace, repo string, id int) error {
+	return s.sendJSON(ctx, http.MethodPost, fmt.Sprintf("/repositories/%s/%s/pullrequests/%d/request-changes", workspace, repo, id), map[string]any{}, nil)
 }
 
 // CreatePRTask creates a task on a pull request and returns the created task.

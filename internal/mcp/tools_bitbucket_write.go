@@ -170,6 +170,31 @@ func ToolBitbucketApprovePR(svc bitbucket.BitbucketService, log audit.Logger) se
 	}
 }
 
+// ToolBitbucketRequestChanges asks for changes on a pull request. Requires ENABLE_WRITE=true.
+func ToolBitbucketRequestChanges(svc bitbucket.BitbucketService, log audit.Logger) server.ToolHandlerFunc {
+	return func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+		if err := WriteGuardCheck(); err != nil {
+			return mcp.NewToolResultError(err.Error()), nil
+		}
+		ws, repo, err := resolveBitbucketWorkspaceRepo(req)
+		if err != nil {
+			return mcp.NewToolResultError(err.Error()), nil
+		}
+		prID, errResult := requirePRID(req)
+		if errResult != nil {
+			return errResult, nil
+		}
+
+		svcErr := svc.RequestChanges(ctx, ws, repo, prID)
+		log.Log(audit.NewEntry("bb_request_changes", "bitbucket",
+			map[string]any{"workspace": ws, "repo": repo, "pr_id": prID}, svcErr))
+		if svcErr != nil {
+			return mcp.NewToolResultError(svcErr.Error()), nil
+		}
+		return mcp.NewToolResultText(fmt.Sprintf("changes requested on PR #%d", prID)), nil
+	}
+}
+
 // ToolBitbucketDeclinePR declines (rejects) a pull request. Requires ENABLE_WRITE=true.
 func ToolBitbucketDeclinePR(svc bitbucket.BitbucketService, log audit.Logger) server.ToolHandlerFunc {
 	return func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
