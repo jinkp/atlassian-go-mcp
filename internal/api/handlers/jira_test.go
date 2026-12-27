@@ -48,7 +48,7 @@ func (m *mockJiraService) SearchIssues(ctx context.Context, jql string, maxResul
 	if m.searchIssuesFunc != nil {
 		return m.searchIssuesFunc(ctx, jql, maxResults)
 	}
-	return &jira.SearchResult{Issues: []jira.Issue{}, Total: 0}, nil
+	return &jira.SearchResult{Issues: []jira.Issue{}, Total: new(0)}, nil
 }
 func (m *mockJiraService) CreateIssue(ctx context.Context, req jira.CreateIssueRequest) (*jira.CreateIssueResponse, error) {
 	if m.createIssueFunc != nil {
@@ -194,7 +194,7 @@ func TestJiraSearchIssues(t *testing.T) {
 			mockFn: func(ctx context.Context, jql string, maxResults int) (*jira.SearchResult, error) {
 				return &jira.SearchResult{
 					Issues: []jira.Issue{{Key: "PROJ-1", Labels: []string{}}},
-					Total:  1,
+					Total:  new(1),
 				}, nil
 			},
 			wantStatus:  200,
@@ -229,6 +229,20 @@ func TestJiraSearchIssues(t *testing.T) {
 				t.Errorf("body %q does not contain %q", w.Body.String(), tc.wantContain)
 			}
 		})
+	}
+}
+
+func TestJiraSearchIssues_SaysWhenThereAreMore(t *testing.T) {
+	for want, result := range map[string]*jira.SearchResult{
+		`"total":null,"more_results":true`: {Issues: []jira.Issue{{Key: "PROJ-1"}}, MoreResults: true},
+		`"total":1,"more_results":false`:   {Issues: []jira.Issue{{Key: "PROJ-1"}}, Total: new(1)},
+	} {
+		h := NewJiraHandler(&mockJiraService{searchIssuesFunc: func(context.Context, string, int) (*jira.SearchResult, error) { return result, nil }}, audit.NewNoopLogger())
+		w := httptest.NewRecorder()
+		h.SearchIssues(w, httptest.NewRequest(http.MethodGet, "/jira/issues?jql=x", nil))
+		if w.Code != 200 || !strings.Contains(w.Body.String(), want) || !strings.Contains(w.Body.String(), `"items":[`) {
+			t.Errorf("%d %s, want %s", w.Code, w.Body.String(), want)
+		}
 	}
 }
 

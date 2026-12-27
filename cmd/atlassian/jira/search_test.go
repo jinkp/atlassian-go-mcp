@@ -14,7 +14,7 @@ func TestSearchCommand_RendersResultsAsJSON(t *testing.T) {
 	svc := &mockJiraService{
 		searchIssuesFunc: func(ctx context.Context, jql string, maxResults int) (*jirasvc.SearchResult, error) {
 			return &jirasvc.SearchResult{
-				Total:      2,
+				Total:      new(2),
 				MaxResults: maxResults,
 				Issues: []jirasvc.Issue{
 					{Key: "PROJ-1", Summary: "Issue one", Status: "Open"},
@@ -81,7 +81,7 @@ func TestSearchCommand_RendersEmptyResults(t *testing.T) {
 	// Empty result should still produce valid output without panicking
 	svc := &mockJiraService{
 		searchIssuesFunc: func(ctx context.Context, jql string, maxResults int) (*jirasvc.SearchResult, error) {
-			return &jirasvc.SearchResult{Total: 0, Issues: []jirasvc.Issue{}}, nil
+			return &jirasvc.SearchResult{Total: new(0), Issues: []jirasvc.Issue{}}, nil
 		},
 	}
 
@@ -89,8 +89,8 @@ func TestSearchCommand_RendersEmptyResults(t *testing.T) {
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	if result.Total != 0 {
-		t.Errorf("expected Total=0, got %d", result.Total)
+	if result.Total == nil || *result.Total != 0 {
+		t.Errorf("expected Total=0, got %v", result.Total)
 	}
 
 	f, _ := output.NewFormatter("table")

@@ -48,12 +48,13 @@ type Issue struct {
 	CustomFields map[string]interface{}
 }
 
-// SearchResult holds a page of Jira search results.
+// SearchResult holds the results of a search, up to the limit asked for.
 type SearchResult struct {
-	Issues     []Issue
-	Total      int
-	StartAt    int
-	MaxResults int
+	Issues      []Issue
+	Total       *int // nil when MoreResults: Jira does not say how many there are
+	StartAt     int  // always 0: the list starts at the first result
+	MaxResults  int  // the limit asked for
+	MoreResults bool // the search has results after these
 }
 
 // SearchOptions controls pagination and other search parameters.
@@ -159,32 +160,12 @@ func (r IssueAPIResponse) ToIssue() Issue {
 	return issue
 }
 
-// SearchAPIResponse maps the raw JSON from GET /rest/api/3/search/jql.
-// Supports both legacy (total/startAt/maxResults) and enhanced (isLast/nextPageToken) fields.
+// SearchAPIResponse maps the raw JSON of a page of GET /rest/api/3/search/jql.
+// It has neither a total nor an offset.
 type SearchAPIResponse struct {
-	Total      int                `json:"total"`
-	StartAt    int                `json:"startAt"`
-	MaxResults int                `json:"maxResults"`
-	Issues     []IssueAPIResponse `json:"issues"`
-	IsLast     *bool              `json:"isLast,omitempty"`
-}
-
-// ToSearchResult converts the raw search response to the domain SearchResult.
-func (r SearchAPIResponse) ToSearchResult() SearchResult {
-	issues := make([]Issue, len(r.Issues))
-	for i, raw := range r.Issues {
-		issues[i] = raw.ToIssue()
-	}
-	total := r.Total
-	if total == 0 {
-		total = len(issues)
-	}
-	return SearchResult{
-		Issues:     issues,
-		Total:      total,
-		StartAt:    r.StartAt,
-		MaxResults: r.MaxResults,
-	}
+	Issues        []IssueAPIResponse `json:"issues"`
+	NextPageToken string             `json:"nextPageToken"`
+	IsLast        *bool              `json:"isLast"`
 }
 
 // --- Phase 2 (expand): New domain types ---

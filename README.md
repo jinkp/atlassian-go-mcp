@@ -325,7 +325,7 @@ ENABLE_WRITE=true ./atlassian-mcp mcp
 | Tool | Args | Description |
 |------|------|-------------|
 | `get_jira_issue` | `issue_key` (req) | Get issue by key |
-| `search_jira_issues` | `jql` (req), `max_results` (opt, default 50) | Search with JQL |
+| `search_jira_issues` | `jql` (req), `max_results` (opt, default 50) | Search with JQL; `more_results: true` (and `total: null`) when there are more than `max_results` |
 
 ### Jira Write (4) — `ENABLE_WRITE=true`
 | Tool | Args | Description |
@@ -342,7 +342,7 @@ ENABLE_WRITE=true ./atlassian-mcp mcp
 | `get_jira_sprints` | `board_id` (req), `state` (opt), `max_results` (opt) | List sprints |
 | `get_active_sprint` | `board_id` (req) | Get active sprint |
 | `get_sprint_issues` | `sprint_id` (req), `max_results` (opt, default 50) | Issues in sprint; `more_results: true` (and `total: null`) when there are more than `max_results` |
-| `get_jira_epics` | `project_key` (req) | List epics |
+| `get_jira_epics` | `project_key` (req), `max_results` (opt, default 50) | List epics; `more_results` as in `search_jira_issues` |
 
 ### Agile Write (4) — `ENABLE_WRITE=true`
 | Tool | Args | Description |
@@ -431,7 +431,7 @@ GET  /health
 
 # Jira
 GET  /jira/issues/{key}
-GET  /jira/issues?jql=...&maxResults=50
+GET  /jira/issues?jql=...&maxResults=50    (more_results says if there are others)
 POST /jira/issues                          (X-Enable-Write: true)
 PUT  /jira/issues/{key}                    (X-Enable-Write: true)
 GET  /jira/issues/{key}/transitions

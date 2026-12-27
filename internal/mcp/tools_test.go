@@ -268,7 +268,7 @@ func TestToolSearchJiraIssues(t *testing.T) {
 			mockFn: func(ctx context.Context, jql string, maxResults int) (*jira.SearchResult, error) {
 				return &jira.SearchResult{
 					Issues:     []jira.Issue{{Key: "PROJ-1", Summary: "Issue 1", Labels: []string{}}, {Key: "PROJ-2", Summary: "Issue 2", Labels: []string{}}},
-					Total:      2,
+					Total:      new(2),
 					StartAt:    0,
 					MaxResults: 10,
 				}, nil
@@ -282,7 +282,7 @@ func TestToolSearchJiraIssues(t *testing.T) {
 			mockFn: func(ctx context.Context, jql string, maxResults int) (*jira.SearchResult, error) {
 				return &jira.SearchResult{
 					Issues:     []jira.Issue{{Key: "PROJ-1", Labels: []string{}}},
-					Total:      1,
+					Total:      new(1),
 					StartAt:    0,
 					MaxResults: 10,
 				}, nil
@@ -304,7 +304,7 @@ func TestToolSearchJiraIssues(t *testing.T) {
 				if maxResults != 50 {
 					return nil, nil // will cause test to note wrong value
 				}
-				return &jira.SearchResult{Issues: []jira.Issue{}, Total: 0, MaxResults: 50}, nil
+				return &jira.SearchResult{Issues: []jira.Issue{}, Total: new(0), MaxResults: 50}, nil
 			},
 			wantIsError:   false,
 			wantContain:   `"total":0`,
@@ -323,7 +323,7 @@ func TestToolSearchJiraIssues(t *testing.T) {
 			name: "empty result set returns empty array and total 0",
 			args: map[string]any{"jql": "project=EMPTY"},
 			mockFn: func(ctx context.Context, jql string, maxResults int) (*jira.SearchResult, error) {
-				return &jira.SearchResult{Issues: []jira.Issue{}, Total: 0, MaxResults: 50}, nil
+				return &jira.SearchResult{Issues: []jira.Issue{}, Total: new(0), MaxResults: 50}, nil
 			},
 			wantIsError: false,
 			wantContain: `"total":0`,

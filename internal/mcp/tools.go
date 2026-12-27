@@ -68,10 +68,11 @@ func toIssueJSON(issue *jira.Issue) issueJSON {
 
 // searchResultJSON is the JSON shape returned by search_jira_issues.
 type searchResultJSON struct {
-	Issues     []issueJSON `json:"issues"`
-	Total      int         `json:"total"`
-	StartAt    int         `json:"start_at"`
-	MaxResults int         `json:"max_results"`
+	Issues      []issueJSON `json:"issues"`
+	Total       *int        `json:"total"` // null when more_results
+	StartAt     int         `json:"start_at"`
+	MaxResults  int         `json:"max_results"`
+	MoreResults bool        `json:"more_results"`
 }
 
 // ToolGetJiraIssue returns an MCP tool handler that wraps jira.Service.GetIssue.
@@ -295,10 +296,11 @@ func ToolSearchJiraIssues(svc jira.Service) server.ToolHandlerFunc {
 		}
 
 		out := searchResultJSON{
-			Issues:     issues,
-			Total:      result.Total,
-			StartAt:    result.StartAt,
-			MaxResults: result.MaxResults,
+			Issues:      issues,
+			Total:       result.Total,
+			StartAt:     result.StartAt,
+			MaxResults:  result.MaxResults,
+			MoreResults: result.MoreResults,
 		}
 
 		data, marshalErr := json.Marshal(out)

@@ -6,6 +6,7 @@ import (
 	"os"
 
 	"github.com/jinkp/atlassian-go-mcp/internal/atlassian/jira"
+	"github.com/jinkp/atlassian-go-mcp/internal/cliutil"
 	"github.com/jinkp/atlassian-go-mcp/internal/output"
 	"github.com/spf13/cobra"
 )
@@ -47,6 +48,9 @@ func NewSearchCmd(svc jira.Service) *cobra.Command {
 			}
 
 			fmt.Fprintln(cmd.OutOrStdout(), string(data))
+			if result.MoreResults {
+				cliutil.MoreResults(cmd, len(result.Issues))
+			}
 			return nil
 		},
 	}

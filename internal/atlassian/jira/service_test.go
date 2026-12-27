@@ -28,7 +28,8 @@ func issueFixture(key, summary, status string) string {
 	}`
 }
 
-func searchFixture(total, maxResults int, keys ...string) string {
+// searchFixture is the last page of a search.
+func searchFixture(keys ...string) string {
 	issues := make([]map[string]interface{}, len(keys))
 	for i, k := range keys {
 		issues[i] = map[string]interface{}{
@@ -45,10 +46,8 @@ func searchFixture(total, maxResults int, keys ...string) string {
 		}
 	}
 	data, _ := json.Marshal(map[string]interface{}{
-		"total":      total,
-		"startAt":    0,
-		"maxResults": maxResults,
-		"issues":     issues,
+		"isLast": true,
+		"issues": issues,
 	})
 	return string(data)
 }
@@ -144,7 +143,7 @@ func TestJiraService_SearchIssues_Success(t *testing.T) {
 		}
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusOK)
-		w.Write([]byte(searchFixture(3, 10, "PROJ-1", "PROJ-2", "PROJ-3"))) //nolint:errcheck
+		w.Write([]byte(searchFixture("PROJ-1", "PROJ-2", "PROJ-3"))) //nolint:errcheck
 	}))
 	defer srv.Close()
 
@@ -153,8 +152,8 @@ func TestJiraService_SearchIssues_Success(t *testing.T) {
 	if err != nil {
 		t.Fatalf("SearchIssues() unexpected error: %v", err)
 	}
-	if result.Total != 3 {
-		t.Errorf("Total: expected 3, got %d", result.Total)
+	if result.Total == nil || *result.Total != 3 {
+		t.Errorf("Total: expected 3, got %v", result.Total)
 	}
 	if len(result.Issues) != 3 {
 		t.Errorf("len(Issues): expected 3, got %d", len(result.Issues))
@@ -188,7 +187,7 @@ func TestJiraService_SearchIssues_DefaultMaxResults(t *testing.T) {
 		gotMaxResults = r.URL.Query().Get("maxResults")
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusOK)
-		w.Write([]byte(searchFixture(0, 50))) //nolint:errcheck
+		w.Write([]byte(searchFixture())) //nolint:errcheck
 	}))
 	defer srv.Close()
 
@@ -209,7 +208,7 @@ func TestJiraService_SearchIssues_PaginationParams(t *testing.T) {
 		gotMaxResults = r.URL.Query().Get("maxResults")
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusOK)
-		w.Write([]byte(searchFixture(120, 50, "PROJ-51"))) //nolint:errcheck
+		w.Write([]byte(searchFixture("PROJ-51"))) //nolint:errcheck
 	}))
 	defer srv.Close()
 
@@ -221,9 +220,8 @@ func TestJiraService_SearchIssues_PaginationParams(t *testing.T) {
 	if gotMaxResults != "50" {
 		t.Errorf("maxResults: expected 50, got %q", gotMaxResults)
 	}
-	// Note: startAt is no longer sent — the new /search/jql endpoint uses nextPageToken
-	if result.Total != 120 {
-		t.Errorf("Total: expected 120, got %d", result.Total)
+	if result.Total == nil || *result.Total != 1 || result.MoreResults {
+		t.Errorf("Total: expected 1 and no more, got %v %v", result.Total, result.MoreResults)
 	}
 }
 

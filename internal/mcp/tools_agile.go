@@ -306,10 +306,11 @@ func ToolGetJiraEpics(jiraSvc jira.Service) server.ToolHandlerFunc {
 		}
 
 		out := searchResultJSON{
-			Issues:     issues,
-			Total:      searchResult.Total,
-			StartAt:    searchResult.StartAt,
-			MaxResults: searchResult.MaxResults,
+			Issues:      issues,
+			Total:       searchResult.Total,
+			StartAt:     searchResult.StartAt,
+			MaxResults:  searchResult.MaxResults,
+			MoreResults: searchResult.MoreResults,
 		}
 
 		data, marshalErr := json.Marshal(out)

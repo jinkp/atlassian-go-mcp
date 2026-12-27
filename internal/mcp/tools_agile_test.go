@@ -414,7 +414,7 @@ func TestToolGetJiraEpics(t *testing.T) {
 			mockFn: func(ctx context.Context, jql string, maxResults int) (*jira.SearchResult, error) {
 				return &jira.SearchResult{
 					Issues:     []jira.Issue{{Key: "PROJ-10", Summary: "Epic One"}, {Key: "PROJ-20", Summary: "Epic Two"}},
-					Total:      2,
+					Total:      new(2),
 					MaxResults: 50,
 				}, nil
 			},
@@ -426,7 +426,7 @@ func TestToolGetJiraEpics(t *testing.T) {
 			name: "no epics returns empty result with total 0",
 			args: map[string]any{"project_key": "EMPTY"},
 			mockFn: func(ctx context.Context, jql string, maxResults int) (*jira.SearchResult, error) {
-				return &jira.SearchResult{Issues: []jira.Issue{}, Total: 0, MaxResults: 50}, nil
+				return &jira.SearchResult{Issues: []jira.Issue{}, Total: new(0), MaxResults: 50}, nil
 			},
 			wantIsError: false,
 			wantContain: `"total":0`,
@@ -588,7 +588,7 @@ func TestToolGetJiraEpics_JQLContainsProjectKey(t *testing.T) {
 	svc := &mockJiraService{
 		searchIssuesFunc: func(ctx context.Context, jql string, maxResults int) (*jira.SearchResult, error) {
 			gotJQL = jql
-			return &jira.SearchResult{Issues: []jira.Issue{}, Total: 0}, nil
+			return &jira.SearchResult{Issues: []jira.Issue{}, Total: new(0)}, nil
 		},
 	}
 	handler := mcpserver.ToolGetJiraEpics(svc)

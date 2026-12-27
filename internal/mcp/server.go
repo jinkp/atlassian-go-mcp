@@ -109,7 +109,7 @@ func NewAtlassianServer(svc jira.Service, agileSvc agile.AgileService, goalsSvc 
 		s.AddTool(
 			mcp.NewTool(
 				"search_jira_issues",
-				mcp.WithDescription("Search Jira issues with JQL"),
+				mcp.WithDescription("Search Jira issues with JQL. When more_results is true the list is not complete (total is null): raise max_results to get more"),
 				mcp.WithString(
 					"jql",
 					mcp.Required(),
@@ -139,7 +139,7 @@ func NewAtlassianServer(svc jira.Service, agileSvc agile.AgileService, goalsSvc 
 		s.AddTool(
 			mcp.NewTool(
 				"get_jira_epics",
-				mcp.WithDescription("List epics for a Jira project"),
+				mcp.WithDescription("List epics for a Jira project. When more_results is true the list is not complete (total is null): raise max_results to get more"),
 				mcp.WithString(
 					"project_key",
 					mcp.Required(),

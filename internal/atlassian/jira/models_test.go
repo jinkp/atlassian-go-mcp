@@ -83,9 +83,8 @@ func TestIssue_JSONUnmarshal_NullAssignee(t *testing.T) {
 
 func TestSearchResult_JSONUnmarshal(t *testing.T) {
 	raw := `{
-		"total": 120,
-		"startAt": 0,
-		"maxResults": 50,
+		"isLast": false,
+		"nextPageToken": "abc",
 		"issues": [
 			{
 				"key": "PROJ-1",
@@ -119,18 +118,14 @@ func TestSearchResult_JSONUnmarshal(t *testing.T) {
 		t.Fatalf("failed to unmarshal SearchAPIResponse: %v", err)
 	}
 
-	sr := result.ToSearchResult()
-	if sr.Total != 120 {
-		t.Errorf("Total: expected 120, got %d", sr.Total)
+	if result.NextPageToken != "abc" || result.IsLast == nil || *result.IsLast {
+		t.Errorf("page = %q %v", result.NextPageToken, result.IsLast)
 	}
-	if sr.MaxResults != 50 {
-		t.Errorf("MaxResults: expected 50, got %d", sr.MaxResults)
+	if len(result.Issues) != 2 {
+		t.Fatalf("Issues: expected 2, got %d", len(result.Issues))
 	}
-	if len(sr.Issues) != 2 {
-		t.Fatalf("Issues: expected 2, got %d", len(sr.Issues))
-	}
-	if sr.Issues[0].Key != "PROJ-1" {
-		t.Errorf("Issues[0].Key: expected PROJ-1, got %s", sr.Issues[0].Key)
+	if key := result.Issues[0].ToIssue().Key; key != "PROJ-1" {
+		t.Errorf("Issues[0].Key: expected PROJ-1, got %s", key)
 	}
 }
 

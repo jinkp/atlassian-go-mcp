@@ -11,6 +11,7 @@ import (
 	"strconv"
 
 	"github.com/jinkp/atlassian-go-mcp/internal/atlassian/client"
+	"github.com/jinkp/atlassian-go-mcp/internal/atlassian/paging"
 )
 
 const defaultMaxResults = 50
@@ -661,31 +662,54 @@ func (s *JiraService) GetIssueTypeMetadata(ctx context.Context, projectKey strin
 	return issueTypes, nil
 }
 
-// SearchIssues searches issues using JQL.
-// Returns ErrInvalidJQL on 400. maxResults defaults to 50 if zero.
+// searchFields are the fields that a search asks for: the ones of Issue. It
+// shows every custom field and only *all brings them, so the ones that nobody
+// sees are taken out by name.
+const searchFields = "*all,-comment,-description,-worklog,-attachment,-issuelinks,-subtasks,-environment," +
+	"-project,-parent,-reporter,-creator,-components,-fixVersions,-versions,-watches,-votes," +
+	"-timetracking,-progress,-aggregateprogress"
+
+// SearchIssues returns the first maxResults issues of a JQL search, following
+// the pages of Jira. Returns ErrInvalidJQL on 400. maxResults defaults to 50 if
+// zero.
 func (s *JiraService) SearchIssues(ctx context.Context, jql string, maxResults int) (*SearchResult, error) {
 	if maxResults <= 0 {
 		maxResults = defaultMaxResults
 	}
+	issues, more, err := paging.Collect(maxResults, func(token string, size int) (paging.Page[Issue], error) {
+		return s.searchPage(ctx, jql, token, size)
+	})
+	if err != nil {
+		return nil, err
+	}
+	return &SearchResult{
+		Issues:      issues,
+		Total:       paging.Total(len(issues), more),
+		MaxResults:  maxResults,
+		MoreResults: more,
+	}, nil
+}
 
-	endpoint := s.baseURL + "/rest/api/3/search/jql"
-
+// searchPage reads one page of a search.
+func (s *JiraService) searchPage(ctx context.Context, jql, token string, size int) (paging.Page[Issue], error) {
+	var page paging.Page[Issue]
 	params := url.Values{}
 	params.Set("jql", jql)
-	params.Set("maxResults", strconv.Itoa(maxResults))
-	params.Set("fields", "*all")
+	params.Set("maxResults", strconv.Itoa(size))
+	params.Set("fields", searchFields)
+	if token != "" {
+		params.Set("nextPageToken", token)
+	}
 
-	fullURL := endpoint + "?" + params.Encode()
-
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, fullURL, nil)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, s.baseURL+"/rest/api/3/search/jql?"+params.Encode(), nil)
 	if err != nil {
-		return nil, fmt.Errorf("jira: building request: %w", err)
+		return page, fmt.Errorf("jira: building request: %w", err)
 	}
 	req.Header.Set("Accept", "application/json")
 
 	resp, err := s.doer.Do(req)
 	if err != nil {
-		return nil, fmt.Errorf("jira: request failed: %w", err)
+		return page, fmt.Errorf("jira: request failed: %w", err)
 	}
 	defer resp.Body.Close()
 
@@ -693,21 +717,27 @@ func (s *JiraService) SearchIssues(ctx context.Context, jql string, maxResults i
 	case http.StatusOK:
 		// success — fall through to decode
 	case http.StatusBadRequest:
-		return nil, ErrInvalidJQL
+		if token != "" { // the first page took the same JQL
+			body, _ := io.ReadAll(resp.Body)
+			return page, fmt.Errorf("jira: search 400: %s", string(body))
+		}
+		return page, ErrInvalidJQL
 	case http.StatusUnauthorized, http.StatusForbidden:
-		return nil, ErrUnauthorized
+		return page, ErrUnauthorized
 	case http.StatusTooManyRequests:
-		return nil, ErrRateLimit
+		return page, ErrRateLimit
 	default:
 		body, _ := io.ReadAll(resp.Body)
-		return nil, fmt.Errorf("jira: unexpected status %d: %s", resp.StatusCode, string(body))
+		return page, fmt.Errorf("jira: unexpected status %d: %s", resp.StatusCode, string(body))
 	}
 
 	var raw SearchAPIResponse
 	if err := json.NewDecoder(resp.Body).Decode(&raw); err != nil {
-		return nil, fmt.Errorf("jira: decoding search response: %w", err)
+		return page, fmt.Errorf("jira: decoding search response: %w", err)
 	}
-
-	result := raw.ToSearchResult()
-	return &result, nil
+	page.Next, page.Last = raw.NextPageToken, raw.IsLast
+	for _, issue := range raw.Issues {
+		page.Items = append(page.Items, issue.ToIssue())
+	}
+	return page, nil
 }
