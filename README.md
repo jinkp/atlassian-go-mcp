@@ -3,7 +3,7 @@
 A Go platform that exposes Atlassian Cloud APIs via **three binaries**:
 
 - **`atlassian`** — CLI for humans (50+ commands)
-- **`atlassian-mcp`** — MCP server for AI agents (83 tools — Claude Code, OpenCode, Cursor, etc.)
+- **`atlassian-mcp`** — MCP server for AI agents (84 tools — Claude Code, OpenCode, Cursor, etc.)
 - **`atlassian-api`** — REST API server for dashboards and integrations (71 endpoints)
 
 ---
@@ -42,21 +42,21 @@ atlassian-mcp version --check
 | Binary | Location | Description |
 |--------|----------|-------------|
 | `atlassian.exe` | `~/.mcp/atlassian/` | CLI — 50+ commands |
-| `atlassian-mcp.exe` | `~/.mcp/atlassian/` | MCP server — 83 tools |
+| `atlassian-mcp.exe` | `~/.mcp/atlassian/` | MCP server — 84 tools |
 | `atlassian-api.exe` | `~/.mcp/atlassian/` | REST API — 71 endpoints |
 
 ### Selective module loading (MCP)
 
-By default the MCP server exposes 71 tools: all the modules except `confluence`. Use `--enable` to change it:
+By default the MCP server exposes 72 tools: all the modules except `confluence`. Use `--enable` to change it:
 
 ```powershell
 atlassian-mcp mcp --enable jira              # 14 tools (Jira only)
 atlassian-mcp mcp --enable jira-read         # 8 read-only tools
 atlassian-mcp mcp --enable jira,agile        # 22 tools
 atlassian-mcp mcp --enable goals,metrics     # 10 tools
-atlassian-mcp mcp --enable bitbucket         # 25 tools (Bitbucket only)
+atlassian-mcp mcp --enable bitbucket         # 26 tools (Bitbucket only)
 atlassian-mcp mcp --enable bitbucket-read    # 13 read-only tools
-atlassian-mcp mcp --enable all               # 83 tools (with Confluence)
+atlassian-mcp mcp --enable all               # 84 tools (with Confluence)
 ```
 
 Available modules: `jira`, `agile`, `goals`, `metrics`, `releases`, `projects`,
@@ -118,6 +118,7 @@ of the tool shows it.
 | Tool | Scopes |
 |------|--------|
 | `bb_pipeline_steps`, `bb_pipeline_log` | `read:pipeline:bitbucket` |
+| `bb_my_prs` | `read:pullrequest:bitbucket`, `read:user:bitbucket` |
 | `bb_request_changes` | `read:pullrequest:bitbucket`, `write:pullrequest:bitbucket` |
 
 ### Shared credentials file (homologated)
@@ -322,7 +323,7 @@ atlassian bitbucket pr open <id>        # open the PR in your browser
 
 ---
 
-## MCP Server — 83 Tools
+## MCP Server — 84 Tools
 
 ```bash
 # Start server
@@ -430,7 +431,7 @@ ENABLE_WRITE=true ./atlassian-mcp mcp
 | `get_team` | `team_id` (req) | Get team by ID |
 | `get_team_members` | `team_id` (req), `max_results` (opt, default 50) | List team members |
 
-### Bitbucket Read (15)
+### Bitbucket Read (16)
 `bb_list_repos`, `bb_list_prs`, `bb_get_pr`, `bb_pr_comments`,
 `bb_pr_commits`, `bb_pr_files`, `bb_pr_diff`, `bb_pr_checks`,
 `bb_pr_reviewers`, `bb_list_branches`, `bb_stale_branches`,
@@ -439,6 +440,7 @@ ENABLE_WRITE=true ./atlassian-mcp mcp
 
 | Tool | Args | Description |
 |------|------|-------------|
+| `bb_my_prs` | `state` (opt, default `OPEN`), `max_results` (opt, default 50, at most 1000) | Pull requests that you wrote, in all the repositories of the workspace (no `repo`) |
 | `bb_pipeline_steps` | `pipeline_uuid` (req, from `bb_list_pipelines`) | Steps of a pipeline, with their state and result |
 | `bb_pipeline_log` | `pipeline_uuid`, `step_uuid` (req); `max_bytes` (opt, default 50000, at most 500000), `from` (opt, `end` or `start`) | Log of a step: its end by default. `cut: true` when it is not all of it. **A log can hold secrets that Bitbucket did not mask** |
 
@@ -646,7 +648,7 @@ atlassian-go-mcp/
 │   │   ├── projects/            # list, get, search, update
 │   │   └── teams/               # list, get, members
 │   ├── mcp/
-│   │   └── main.go              # MCP stdio server (83 tools)
+│   │   └── main.go              # MCP stdio server (84 tools)
 │   └── api/
 │       └── main.go              # REST API server (71 endpoints)
 ├── internal/

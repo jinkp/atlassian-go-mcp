@@ -1088,6 +1088,16 @@ func NewAtlassianServer(svc jira.Service, agileSvc agile.AgileService, goalsSvc 
 		)
 
 		s.AddTool(
+			mcp.NewTool("bb_my_prs",
+				mcp.WithDescription("List the Bitbucket pull requests that you wrote, in all the repositories of a workspace. more_results is true when there are others"),
+				wsDesc,
+				mcp.WithString("state", mcp.Description("PR state filter: OPEN, MERGED, DECLINED, SUPERSEDED (default OPEN)")),
+				mcp.WithNumber("max_results", mcp.Description("Most pull requests to return (default 50, at most 1000)")),
+			),
+			ToolBitbucketMyPRs(bitbucketSvc),
+		)
+
+		s.AddTool(
 			mcp.NewTool("bb_get_pr",
 				mcp.WithDescription("Get details of a specific Bitbucket pull request"),
 				wsDesc, repoDesc, prIDDesc,

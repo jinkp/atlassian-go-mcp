@@ -45,6 +45,7 @@ type BitbucketService interface {
 	StaleBranches(ctx context.Context, workspace, repo string, days int) ([]Branch, error)
 	ListPipelines(ctx context.Context, workspace, repo string) ([]Pipeline, error)
 	GetFileContent(ctx context.Context, workspace, repo, revision, filePath string) (string, error)
+	ListMyPullRequests(ctx context.Context, workspace, state string, maxResults int) (prs []PullRequest, more bool, err error)
 	ListPipelineSteps(ctx context.Context, workspace, repo, pipeline string) ([]PipelineStep, error)
 	GetPipelineStepLog(ctx context.Context, workspace, repo, pipeline, step string, maxBytes int, start bool) (*StepLog, error)
 
@@ -177,11 +178,49 @@ func paginate[T any](ctx context.Context, s *BitbucketCloudService, path string)
 	return values, nil
 }
 
+// paginateUpTo follows the "next" links until it has limit values, and says
+// whether there are more.
+func paginateUpTo[T any](ctx context.Context, s *BitbucketCloudService, path string, limit int) ([]T, bool, error) {
+	values := []T{}
+	for path != "" && len(values) < limit {
+		var page paginatedResponse[T]
+		if err := s.getJSON(ctx, path, &page); err != nil {
+			return nil, false, err
+		}
+		values = append(values, page.Values...)
+		path = page.Next
+	}
+	if len(values) > limit {
+		return values[:limit], true, nil
+	}
+	return values, path != "", nil
+}
+
 // --- read operations ---
 
 // ListRepositories lists repositories in a workspace.
 func (s *BitbucketCloudService) ListRepositories(ctx context.Context, workspace string) ([]Repository, error) {
 	return paginate[Repository](ctx, s, fmt.Sprintf("/repositories/%s", workspace))
+}
+
+// ListMyPullRequests lists the pull requests that the owner of the token wrote, in
+// all the repositories of a workspace. state is as in ListPullRequests.
+func (s *BitbucketCloudService) ListMyPullRequests(ctx context.Context, workspace, state string, maxResults int) ([]PullRequest, bool, error) {
+	state = strings.ToUpper(strings.TrimSpace(state))
+	switch state {
+	case "", "OPEN", "MERGED", "DECLINED", "SUPERSEDED":
+	default:
+		return nil, false, fmt.Errorf("bitbucket: state must be OPEN, MERGED, DECLINED or SUPERSEDED")
+	}
+	var me Account
+	if err := s.getJSON(ctx, "/user", &me); err != nil {
+		return nil, false, fmt.Errorf("reading who you are (scope read:user:bitbucket): %w", err)
+	}
+	path := fmt.Sprintf("/workspaces/%s/pullrequests/%s", url.PathEscape(workspace), url.PathEscape(me.UUID))
+	if state != "" {
+		path += "?state=" + state
+	}
+	return paginateUpTo[PullRequest](ctx, s, path, maxResults)
 }
 
 // ListPullRequests lists pull requests for a repository, optionally filtered by state.

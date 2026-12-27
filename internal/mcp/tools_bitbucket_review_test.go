@@ -38,3 +38,26 @@ func TestBitbucketRequestChangesTool(t *testing.T) {
 		t.Errorf("%+v, log %s", res, log)
 	}
 }
+
+type myPRsSvc struct {
+	bitbucket.BitbucketService
+	max int
+}
+
+func (s *myPRsSvc) ListMyPullRequests(_ context.Context, ws, state string, max int) ([]bitbucket.PullRequest, bool, error) {
+	s.max = max
+	return []bitbucket.PullRequest{{ID: 5, Title: ws + state}}, true, nil
+}
+
+func TestBitbucketMyPRsTool(t *testing.T) {
+	t.Setenv("BITBUCKET_WORKSPACE", "w")
+	t.Setenv("BITBUCKET_REPO", "") // no repository is needed
+	svc := &myPRsSvc{}
+	for asked, want := range map[int]int{0: 50, 7: 7, 5000: 1000} {
+		res, _ := mcpserver.ToolBitbucketMyPRs(svc)(context.Background(), makeCallToolRequest(map[string]any{"state": "OPEN", "max_results": asked}))
+		text := getResultText(t, res)
+		if res.IsError || svc.max != want || !strings.Contains(text, `"title":"wOPEN"`) || !strings.Contains(text, `"more_results":true`) {
+			t.Errorf("%d: max %d, %s", asked, svc.max, text)
+		}
+	}
+}

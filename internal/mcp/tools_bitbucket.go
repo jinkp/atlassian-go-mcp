@@ -11,6 +11,7 @@ import (
 	"github.com/mark3labs/mcp-go/server"
 
 	"github.com/jinkp/atlassian-go-mcp/internal/atlassian/bitbucket"
+	"github.com/jinkp/atlassian-go-mcp/internal/atlassian/paging"
 )
 
 // resolveBitbucketWorkspace resolves the workspace from: tool param → BITBUCKET_WORKSPACE env.
@@ -88,6 +89,25 @@ func ToolBitbucketListPRs(svc bitbucket.BitbucketService) server.ToolHandlerFunc
 			return mcp.NewToolResultError(svcErr.Error()), nil
 		}
 		return bitbucketJSON(prs)
+	}
+}
+
+// ToolBitbucketMyPRs lists the user's own pull requests in a workspace.
+func ToolBitbucketMyPRs(svc bitbucket.BitbucketService) server.ToolHandlerFunc {
+	return func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+		ws, err := resolveBitbucketWorkspace(req)
+		if err != nil {
+			return mcp.NewToolResultError(err.Error()), nil
+		}
+		limit := mcp.ParseInt(req, "max_results", 50)
+		if limit <= 0 {
+			limit = 50
+		}
+		prs, more, svcErr := svc.ListMyPullRequests(ctx, ws, mcp.ParseString(req, "state", ""), min(limit, paging.MaxItems))
+		if svcErr != nil {
+			return mcp.NewToolResultError(svcErr.Error()), nil
+		}
+		return bitbucketJSON(map[string]any{"pull_requests": prs, "more_results": more})
 	}
 }
 
