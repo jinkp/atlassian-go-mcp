@@ -1,0 +1,25 @@
+package mcpserver
+
+import (
+	"context"
+
+	"github.com/mark3labs/mcp-go/mcp"
+	"github.com/mark3labs/mcp-go/server"
+
+	"github.com/jinkp/atlassian-go-mcp/internal/atlassian/confluence"
+	"github.com/jinkp/atlassian-go-mcp/internal/audit"
+)
+
+func addConfluencePlaceTools(s *server.MCPServer, svc confluence.Service, log audit.Logger) {
+	s.AddTool(mcp.NewTool("move_confluence_page",
+		mcp.WithDescription("Move a Confluence page, with the pages below it, to another place or space. before is where it was, and put_back the arguments of this tool that put it back; show them to the user. Requires ENABLE_WRITE=true."),
+		mcp.WithString("page_id", mcp.Required(), mcp.Description("ID of the page to move")),
+		mcp.WithString("target_id", mcp.Required(), mcp.Description("ID of the page that gives the new place")),
+		mcp.WithString("position", mcp.Description("append: under the target, the last one (default); before or after: next to it")),
+		mcp.WithBoolean("lose_place", mcp.Description("Move a page that has no parent, which cannot be put back later (default false)"))),
+		writeTool(log, "move_confluence_page", "confluence", func(ctx context.Context, req mcp.CallToolRequest, fields map[string]any) (any, error) {
+			r := confluence.MoveRequest{PageID: mcp.ParseString(req, "page_id", ""), TargetID: mcp.ParseString(req, "target_id", ""), Position: mcp.ParseString(req, "position", "append"), LosePlace: mcp.ParseBoolean(req, "lose_place", false)}
+			fields["page_id"], fields["target_id"], fields["position"], fields["lose_place"] = r.PageID, r.TargetID, r.Position, r.LosePlace
+			return svc.MovePage(ctx, r)
+		}))
+}

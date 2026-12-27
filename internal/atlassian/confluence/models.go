@@ -173,6 +173,8 @@ type Service interface {
 	// Changes to comments
 	ResolveComment(ctx context.Context, commentID string, resolved bool) (*Resolution, error)
 	UpdateComment(ctx context.Context, commentID, body string, loseFormat bool) (*CommentUpdate, error)
+	// Places
+	MovePage(ctx context.Context, r MoveRequest) (*MoveResult, error)
 	// Search
 	SearchContent(ctx context.Context, cql string, limit int) ([]SearchResult, error)
 }
