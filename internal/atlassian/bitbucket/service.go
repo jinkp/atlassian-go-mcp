@@ -60,6 +60,7 @@ type BitbucketService interface {
 	CreatePRTask(ctx context.Context, workspace, repo string, id int, message string) (*PullRequestTask, error)
 	ResolvePRTask(ctx context.Context, workspace, repo string, prID, taskID int) error
 	RunPipeline(ctx context.Context, workspace, repo, branch string) (*Pipeline, error)
+	ResolvePRComment(ctx context.Context, workspace, repo string, prID, commentID int, reopen bool) error
 }
 
 // BitbucketCloudService implements BitbucketService against api.bitbucket.org.
@@ -156,7 +157,7 @@ func statusError(resp *http.Response) error {
 		return ErrRateLimit
 	default:
 		body, _ := io.ReadAll(resp.Body)
-		return fmt.Errorf("bitbucket: unexpected status %d: %s", resp.StatusCode, strings.TrimSpace(string(body)))
+		return &client.StatusError{API: "bitbucket", Code: resp.StatusCode, Text: strings.TrimSpace(string(body))}
 	}
 }
 

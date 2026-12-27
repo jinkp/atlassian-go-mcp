@@ -182,6 +182,29 @@ type PullRequestComment struct {
 	User      *PullRequestCommentUser    `json:"user,omitempty"`
 	Content   *PullRequestCommentContent `json:"content,omitempty"`
 	Deleted   bool                       `json:"deleted,omitempty"`
+
+	Resolution *CommentResolution `json:"resolution,omitempty"` // nil: it is open
+	Parent     *CommentRef        `json:"parent,omitempty"`     // of an answer
+	Inline     *CommentInline     `json:"inline,omitempty"`     // where it is in the diff
+}
+
+// CommentResolution is who resolved a comment, and when.
+type CommentResolution struct {
+	User      *Account `json:"user,omitempty"`
+	CreatedOn string   `json:"created_on,omitempty"`
+}
+
+// CommentRef is a reference to a comment.
+type CommentRef struct {
+	ID int `json:"id"`
+}
+
+// CommentInline is the file of a comment, with the line in the old version (From)
+// or in the new one (To).
+type CommentInline struct {
+	Path string `json:"path"`
+	From *int   `json:"from,omitempty"`
+	To   *int   `json:"to,omitempty"`
 }
 
 // PullRequestCommentUser is the author of a PR comment.

@@ -53,7 +53,7 @@ func (s *JiraService) UpdateComment(ctx context.Context, key, id, body string, l
 		in["visibility"] = old.Visibility
 	}
 	if err := s.call(ctx, http.MethodPut, path, in, &updated); err != nil {
-		if refused(err) {
+		if !mayBeDone(err) {
 			return nil, nil, err
 		}
 		return old.toComment(), nil, fmt.Errorf("the result is not known, Jira may have saved the edit: read the comment before trying again: %w", err)

@@ -42,37 +42,6 @@ var allModules = []string{
 
 // moduleToolCounts maps module → [readCount, writeCount]. A test of the MCP
 // server compares it with the tools that are registered.
-// jira:       get_jira_issue, search_jira_issues, get_jira_transitions, get_jira_epics,
-//             lookup_jira_account_id, get_issue_comments, get_issue_link_types,
-//             get_issue_type_metadata, get_issue_changelog, get_issue_attachment (10 read)
-//             create_jira_issue, update_jira_issue, transition_jira_issue,
-//             add_comment_to_issue, link_issues, add_worklog,
-//             update_issue_comment, add_issue_attachment (8 write)
-// agile:      get_jira_boards, get_jira_sprints, get_active_sprint, get_sprint_issues (4 read)
-//             create_sprint, update_sprint, move_issues_to_sprint, move_issues_to_epic (4 write)
-// goals:      get_site_id, get_goal, search_goals (3 read)
-//             update_goal_status, create_goal, edit_goal (3 write)
-// metrics:    get_goal_metrics (1 read)
-//             create_metric, update_metric_value, update_metric_target (3 write)
-// releases:   search_releases, get_release, get_release_issues,
-//             validate_release_for_deploy, generate_release_notes (5 read)
-//             create_release, update_release (2 write)
-// projects:   list_projects, get_project, search_projects (3 read)
-//             update_project (1 write)
-// teams:      search_teams, get_team, get_team_members (3 read)
-//             (0 write)
-// bitbucket:  bb_list_repos, bb_list_prs, bb_get_pr, bb_pr_comments, bb_pr_commits,
-//             bb_pr_files, bb_pr_diff, bb_pr_checks, bb_pr_reviewers, bb_list_branches,
-//             bb_stale_branches, bb_list_pipelines, bb_get_file,
-//             bb_pipeline_steps, bb_pipeline_log, bb_my_prs (16 read)
-//             bb_create_pr, bb_comment_pr, bb_update_pr, bb_approve_pr, bb_decline_pr,
-//             bb_merge_pr, bb_run_pipeline, bb_create_pr_task, bb_resolve_pr_task,
-//             bb_request_changes (10 write)
-// confluence: get_confluence_page, get_pages_in_space, get_confluence_spaces,
-//             get_page_descendants, get_page_footer_comments, get_page_inline_comments,
-//             get_comment_children, search_confluence (8 read)
-//             create_confluence_page, update_confluence_page,
-//             create_footer_comment, create_inline_comment (4 write)
 var moduleToolCounts = map[string][2]int{
 	ModuleJira:       {10, 8},
 	ModuleAgile:      {4, 4},
@@ -81,7 +50,7 @@ var moduleToolCounts = map[string][2]int{
 	ModuleReleases:   {5, 2},
 	ModuleProjects:   {3, 1},
 	ModuleTeams:      {3, 0},
-	ModuleBitbucket:  {16, 10},
+	ModuleBitbucket:  {16, 11},
 	ModuleConfluence: {8, 4},
 }
 

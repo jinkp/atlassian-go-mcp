@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -63,26 +62,12 @@ func statusError(resp *http.Response) error {
 		return ErrRateLimit
 	}
 	b, _ := io.ReadAll(io.LimitReader(resp.Body, 64<<10))
-	return &unexpectedStatus{resp.StatusCode, client.ErrorText(string(b))}
+	return &client.StatusError{API: "jira", Code: resp.StatusCode, Text: client.ErrorText(string(b))}
 }
 
-type unexpectedStatus struct {
-	code int
-	text string
-}
-
-func (e *unexpectedStatus) Error() string {
-	return fmt.Sprintf("jira: unexpected status %d: %s", e.code, e.text)
-}
-
-// refused says whether err is an answer of Jira that did not do what it was asked.
-// With any other error, Jira may have done it.
-func refused(err error) bool {
-	var status *unexpectedStatus
-	if errors.As(err, &status) {
-		return status.code/100 == 4 && status.code != http.StatusRequestTimeout
-	}
-	return errors.Is(err, ErrNotFound) || errors.Is(err, ErrUnauthorized) || errors.Is(err, ErrRateLimit)
+// mayBeDone says whether a write that failed with err may have been done.
+func mayBeDone(err error) bool {
+	return client.MayBeDone(err, ErrNotFound, ErrUnauthorized, ErrRateLimit)
 }
 
 // unauthorized is ErrUnauthorized with what Jira says about it, such as a scope
