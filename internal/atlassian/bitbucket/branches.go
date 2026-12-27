@@ -3,6 +3,7 @@ package bitbucket
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"strings"
 )
@@ -19,6 +20,9 @@ func (s *BitbucketCloudService) CreateBranch(ctx context.Context, workspace, rep
 	branch := &Branch{}
 	in := map[string]any{"name": name, "target": map[string]string{"hash": from}}
 	if err := s.sendJSON(ctx, http.MethodPost, repoPath(workspace, repo)+"/refs/branches", in, branch); err != nil {
+		if mayBeDone(err) {
+			err = fmt.Errorf("the result is not known, Bitbucket may have created the branch: look for it before trying again: %w", err)
+		}
 		return nil, err
 	}
 	return branch, nil

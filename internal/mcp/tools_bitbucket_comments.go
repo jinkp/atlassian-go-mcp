@@ -30,7 +30,10 @@ func addBitbucketCommentTools(s *server.MCPServer, svc bitbucket.BitbucketServic
 			if err != nil {
 				return nil, err
 			}
-			reopen := mcp.ParseBoolean(req, "reopen", false)
+			reopen, err := boolArg(req, "reopen")
+			if err != nil {
+				return nil, err
+			}
 			fields["reopen"] = reopen
 			if err := svc.ResolvePRComment(ctx, c.workspace, c.repo, c.prID, c.id, reopen); err != nil {
 				return nil, err

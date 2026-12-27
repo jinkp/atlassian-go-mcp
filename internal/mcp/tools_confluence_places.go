@@ -12,18 +12,22 @@ import (
 
 func addConfluencePlaceTools(s *server.MCPServer, svc confluence.Service, log audit.Logger) {
 	s.AddTool(mcp.NewTool("move_confluence_page",
-		mcp.WithDescription("Move a Confluence page, with the pages below it, to another place or space. before is where it was, and put_back the arguments of this tool that put it back; show them to the user. Requires ENABLE_WRITE=true."),
+		mcp.WithDescription("Move a Confluence page, with the pages below it, to another place or space. before is where it was, and put_back the arguments of this tool that put it back; show them to the user. If same_order is false, it goes back as the last one under its parent; if parent_type is not page, Confluence may refuse it. The restrictions that a page takes from the ones above it change with the place, so other people may see it. Requires ENABLE_WRITE=true."),
 		mcp.WithString("page_id", mcp.Required(), mcp.Description("ID of the page to move")),
 		mcp.WithString("target_id", mcp.Required(), mcp.Description("ID of the page that gives the new place")),
 		mcp.WithString("position", mcp.Description("append: under the target, the last one (default); before or after: next to it")),
 		mcp.WithBoolean("lose_place", mcp.Description("Move a page that has no parent, which cannot be put back later (default false)"))),
 		writeTool(log, "move_confluence_page", "confluence", func(ctx context.Context, req mcp.CallToolRequest, fields map[string]any) (any, error) {
-			r := confluence.MoveRequest{PageID: mcp.ParseString(req, "page_id", ""), TargetID: mcp.ParseString(req, "target_id", ""), Position: mcp.ParseString(req, "position", "append"), LosePlace: mcp.ParseBoolean(req, "lose_place", false)}
+			losePlace, err := boolArg(req, "lose_place")
+			if err != nil {
+				return nil, err
+			}
+			r := confluence.MoveRequest{PageID: mcp.ParseString(req, "page_id", ""), TargetID: mcp.ParseString(req, "target_id", ""), Position: mcp.ParseString(req, "position", "append"), LosePlace: losePlace}
 			fields["page_id"], fields["target_id"], fields["position"], fields["lose_place"] = r.PageID, r.TargetID, r.Position, r.LosePlace
 			return svc.MovePage(ctx, r)
 		}))
 	s.AddTool(mcp.NewTool("copy_confluence_page",
-		mcp.WithDescription("Copy one Confluence page under another page, with its attachments, labels and restrictions. The pages below it are not copied. Requires ENABLE_WRITE=true."),
+		mcp.WithDescription("Copy one Confluence page under another page, with its attachments, labels, properties, content of apps and restrictions. The pages below it are not copied, and Confluence does not say that it copies comments or versions. The copy also takes the restrictions of the pages above it. Requires ENABLE_WRITE=true."),
 		mcp.WithString("page_id", mcp.Required(), mcp.Description("ID of the page to copy")),
 		mcp.WithString("parent_id", mcp.Required(), mcp.Description("ID of the page that the copy goes under")),
 		mcp.WithString("title", mcp.Required(), mcp.Description("Title of the copy. A space cannot have two pages with the same title"))),

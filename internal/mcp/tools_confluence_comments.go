@@ -16,7 +16,11 @@ func addConfluenceCommentTools(s *server.MCPServer, svc confluence.Service, log 
 		mcp.WithString("comment_id", mcp.Required(), mcp.Description("Comment ID, from get_page_inline_comments")),
 		mcp.WithBoolean("reopen", mcp.Description("Open it again (default false)"))),
 		writeTool(log, "resolve_confluence_comment", "confluence", func(ctx context.Context, req mcp.CallToolRequest, fields map[string]any) (any, error) {
-			id, reopen := mcp.ParseString(req, "comment_id", ""), mcp.ParseBoolean(req, "reopen", false)
+			id := mcp.ParseString(req, "comment_id", "")
+			reopen, err := boolArg(req, "reopen")
+			if err != nil {
+				return nil, err
+			}
 			fields["comment_id"], fields["reopen"] = id, reopen
 			return svc.ResolveComment(ctx, id, !reopen)
 		}))
@@ -26,7 +30,11 @@ func addConfluenceCommentTools(s *server.MCPServer, svc confluence.Service, log 
 		mcp.WithString("body", mcp.Required(), mcp.Description("New text in Confluence storage format (XHTML)")),
 		mcp.WithBoolean("lose_format", mcp.Description("Accept that parts of the old text are lost (default false)"))),
 		writeTool(log, "update_confluence_comment", "confluence", func(ctx context.Context, req mcp.CallToolRequest, fields map[string]any) (any, error) {
-			id, lose := mcp.ParseString(req, "comment_id", ""), mcp.ParseBoolean(req, "lose_format", false)
+			id := mcp.ParseString(req, "comment_id", "")
+			lose, err := boolArg(req, "lose_format")
+			if err != nil {
+				return nil, err
+			}
 			fields["comment_id"], fields["lose_format"] = id, lose
 			out, err := svc.UpdateComment(ctx, id, mcp.ParseString(req, "body", ""), lose)
 			if err != nil && out != nil {

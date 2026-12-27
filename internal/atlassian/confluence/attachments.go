@@ -131,6 +131,9 @@ func (s *ConfluenceService) AddAttachment(ctx context.Context, pageID string, f 
 		if errors.As(err, &status) && status.Code == http.StatusBadRequest && !newVersion {
 			err = fmt.Errorf("%w. If the page has a file with that name, new_version adds a version to it", err)
 		}
+		if mayBeDone(err) {
+			err = fmt.Errorf("%w. It is not known whether the file was added: list the attachments before you try again", err)
+		}
 		return nil, err
 	}
 	if len(added.Results) == 0 {

@@ -30,6 +30,8 @@ type ConvertResult struct {
 	IssueType string     `json:"issue_type"`
 	Parent    string     `json:"parent,omitempty"`
 	Before    IssuePlace `json:"before"`
+	// StatusChanged: the new type does not have the status, and Jira put another one
+	StatusChanged bool `json:"status_changed,omitempty"`
 }
 
 // ConvertPoll is how long to wait between two looks at the task that converts an
@@ -82,6 +84,7 @@ func (s *JiraService) ConvertIssue(ctx context.Context, r ConvertRequest) (*Conv
 		return nil, fmt.Errorf("jira: %s has no issue type %q. It has: %s", is.Project.Key, r.IssueType, strings.Join(names, ", "))
 	}
 	to := types[i]
+	hasStatus := slices.ContainsFunc(to.Statuses, func(st Status) bool { return st.ID == is.Status.ID })
 	switch {
 	case to.Subtask && is.IssueType.Subtask:
 		return nil, fmt.Errorf("jira: %s is already a subtask", r.Key)
@@ -97,11 +100,11 @@ func (s *JiraService) ConvertIssue(ctx context.Context, r ConvertRequest) (*Conv
 			keys[i] = sub.Key
 		}
 		return nil, fmt.Errorf("jira: %s has subtasks, and a subtask cannot have them: %s", r.Key, strings.Join(keys, ", "))
-	case !r.LoseStatus && !slices.ContainsFunc(to.Statuses, func(st Status) bool { return st.ID == is.Status.ID }):
+	case !r.LoseStatus && !hasStatus:
 		return nil, fmt.Errorf("jira: the type %s does not have the status %q: Jira would change it to the first one of its workflow. To accept it, use lose_status", to.IssueType, is.Status.Name)
 	}
 
-	out := &ConvertResult{r.Key, to.IssueType, r.ParentKey, IssuePlace{is.IssueType.Name, is.Status.Name, is.Parent.Key}}
+	out := &ConvertResult{r.Key, to.IssueType, r.ParentKey, IssuePlace{is.IssueType.Name, is.Status.Name, is.Parent.Key}, !hasStatus}
 	unknown := func(err error) error {
 		return fmt.Errorf("%w. It is not known whether %s was converted: look at it before you try again. It was a %s in %q, with the parent %q", err, r.Key, is.IssueType.Name, is.Status.Name, is.Parent.Key)
 	}
@@ -135,7 +138,7 @@ func (s *JiraService) ConvertIssue(ctx context.Context, r ConvertRequest) (*Conv
 	return out, nil
 }
 
-// moveFailed is why a bulk move that ended did not move the issue.
+// moveFailed is why Jira did not move the issue.
 type moveFailed string
 
 func (e moveFailed) Error() string { return "jira: the issue was not converted: " + string(e) }
@@ -161,7 +164,7 @@ func (s *JiraService) waitForMove(ctx context.Context, id string) error {
 			}
 			return nil
 		case "FAILED", "CANCELLED", "DEAD":
-			return moveFailed("the task of Jira ended as " + task.Status)
+			return errors.New("jira: the task that converts it ended as " + task.Status)
 		}
 		select {
 		case <-ctx.Done():

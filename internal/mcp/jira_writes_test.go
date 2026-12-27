@@ -86,7 +86,7 @@ func TestJiraConvertIssueKeepsTheStatus(t *testing.T) {
 		t.Errorf("%q", f.calls)
 	}
 	a["lose_status"] = true
-	f.has(f.call("convert_issue", a), `"status":"Review"`)
+	f.has(f.call("convert_issue", a), `"status":"Review"`, `"status_changed":true`)
 }
 
 func TestJiraConvertIssueResults(t *testing.T) {
@@ -95,7 +95,7 @@ func TestJiraConvertIssueResults(t *testing.T) {
 	f.answer["GET /rest/api/3/bulk/queue/77"] = `{"status":"COMPLETE","failedAccessibleIssues":{"1":["Parent is not valid"]}}`
 	f.fails("convert_issue", a, "Parent is not valid")
 	f.answer["GET /rest/api/3/bulk/queue/77"] = `{"status":"DEAD"}`
-	f.fails("convert_issue", a, "DEAD")
+	f.fails("convert_issue", a, "DEAD", "not known", "A-9")
 	f.answer["GET /rest/api/3/bulk/queue/77"] = `{"status":"RUNNING"}`
 	f.fails("convert_issue", a, "not known", "A-9")
 	f.answer["GET /rest/api/3/bulk/queue/77"] = "500"

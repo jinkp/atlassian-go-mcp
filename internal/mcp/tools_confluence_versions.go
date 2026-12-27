@@ -19,7 +19,7 @@ func addConfluenceVersionTools(s *server.MCPServer, svc confluence.Service) {
 			return svc.GetVersions(ctx, mcp.ParseString(req, "page_id", ""), mcp.ParseInt(req, "limit", 0), mcp.ParseString(req, "cursor", ""))
 		}))
 	s.AddTool(mcp.NewTool("compare_page_versions",
-		mcp.WithDescription("Compare two versions of a Confluence page. In changes, \"- \" is a line that was removed, \"+ \" one that was added, and \"...\" the equal ones that are left out. If truncated is true, there are more changes."),
+		mcp.WithDescription("Compare two versions of a Confluence page. In changes, \"- \" is a line that was removed, \"+ \" one that was added, and \"...\" the equal ones that are left out. If truncated is true, there are more changes than the 50 KB that it shows."),
 		mcp.WithString("page_id", mcp.Required(), mcp.Description("Page ID")),
 		mcp.WithNumber("from", mcp.Required(), mcp.Description("Number of the old version, from get_page_versions")),
 		mcp.WithNumber("to", mcp.Description("Number of the new version (default: the current one)"))),
@@ -28,6 +28,10 @@ func addConfluenceVersionTools(s *server.MCPServer, svc confluence.Service) {
 			if err != nil {
 				return nil, err
 			}
-			return svc.CompareVersions(ctx, mcp.ParseString(req, "page_id", ""), from, mcp.ParseInt(req, "to", 0))
+			to, err := optionalID(req, "to")
+			if err != nil {
+				return nil, err
+			}
+			return svc.CompareVersions(ctx, mcp.ParseString(req, "page_id", ""), from, to)
 		}))
 }

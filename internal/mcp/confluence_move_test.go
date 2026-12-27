@@ -79,7 +79,7 @@ func TestConfluenceCopyPage(t *testing.T) {
 	if got := f.call("copy_confluence_page", a); got != `{"page_id":"20","title":"Copy","space_key":"DEV","parent_id":"9","copied_from":"7"}` {
 		t.Error(got)
 	}
-	f.sent(path + ` {"copyAttachments":true,"copyLabels":true,"copyPermissions":true,"copyProperties":true,"destination":{"type":"parent_page","value":"9"},"pageTitle":"Copy"}`)
+	f.sent(path + ` {"copyAttachments":true,"copyCustomContents":true,"copyLabels":true,"copyPermissions":true,"copyProperties":true,"destination":{"type":"parent_page","value":"9"},"pageTitle":"Copy"}`)
 	f.has(f.log.String(), "copy_confluence_page")
 	f.answer[path] = "500"
 	f.fails("copy_confluence_page", a, "not known")

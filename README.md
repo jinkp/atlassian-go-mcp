@@ -389,7 +389,7 @@ ENABLE_WRITE=true ./atlassian-mcp mcp
 | `get_issue_changelog` | `issue_key` (req), `max_results` (opt, default 50, at most 1000) | Last changes of an issue: who, when, field, value before and after. `more_results: true` when there are older ones |
 | `get_issue_attachment` | `issue_key`, or `attachment_id` and `folder` | With `issue_key`, list the attachments. With the other two, download one (at most 100 MB) to an existing folder, given by its whole path; with the three, only if the attachment is of that issue. It never replaces a file |
 | `get_current_user` | — | The user who owns the token: account ID, name, email and time zone |
-| `search_assignable_users` | `issue_key` or `project_key` (one of them); `query` (opt), `max_results` (opt, default 50, at most 1000) | Who can be assigned to an issue, or to a new one of a project |
+| `search_assignable_users` | `issue_key` or `project_key` (one of them); `query` (opt), `max_results` (opt, default 50, at most 1000) | Who can be assigned to an issue, or to a new one of a project. Jira may leave out some without saying it: search by name to find them |
 | `get_issue_worklogs` | `issue_key` (req); `max_results` (opt, default 50, at most 1000) | The last worklogs of an issue: who, how much, when and the comment, with their sum |
 | `get_project_components` | `project_key` (req) | The components of a project |
 | `get_jira_statuses` | `project_key` (opt) | The statuses of a project for each issue type, or the ones of all the active workflows |
@@ -407,7 +407,7 @@ ENABLE_WRITE=true ./atlassian-mcp mcp
 | `update_issue_comment` | `issue_key`, `comment_id`, `body` (req); `lose_format` (opt, default false) | Replace the whole text of a comment with plain text. If it has format, mentions, images or tables, it is refused unless `lose_format: true`; `previous_body` is the text it had. Who can see it does not change |
 | `add_issue_attachment` | `issue_key`, `path` (req, the whole path of one file, at most 100 MB) | Attach a file to an issue |
 | `watch_issue` | `issue_key` (req); `stop` (opt) | Follow an issue, or stop following it, as the owner of the token |
-| `convert_issue` | `issue_key`, `issue_type` (req); `parent_key` (req to make a subtask), `lose_status` (opt) | Convert an issue into a subtask, or a subtask into an issue, in its project. The answer has the type, status and parent it had. If the new type lacks its status, it is refused unless `lose_status`. Jira asks for the global permission of bulk change |
+| `convert_issue` | `issue_key`, `issue_type` (req); `parent_key` (req to make a subtask), `lose_status` (opt) | Convert an issue into a subtask, or a subtask into an issue, in its project. The answer has the type, status and parent it had. If the new type lacks its status, it is refused unless `lose_status`, and `status_changed` says that Jira put another one. Jira may also drop the values of fields that the new type does not have; the tool cannot tell which. Jira asks for the global permission of bulk change |
 
 ### Agile Read (4)
 | Tool | Args | Description |
@@ -525,8 +525,8 @@ ENABLE_WRITE=true ./atlassian-mcp mcp
 | `get_page_attachments` | `page_id`, or `attachment_id` and `folder`; `limit` (opt, default 50, at most 250), `cursor` (opt) | With `page_id`, list the attachments. With the other two, download one (at most 100 MB) to an existing folder, given by its whole path; with the three, only if the attachment is of that page. It never replaces a file |
 | `get_page_labels` | `page_id` (req); `limit` (opt, default 50, at most 250), `cursor` (opt) | List the labels of a page |
 | `get_page_versions` | `page_id` (req); `limit` (opt, default 25, at most 250), `cursor` (opt) | List the versions of a page, the last one first |
-| `compare_page_versions` | `page_id`, `from` (req); `to` (opt, default the current one) | The lines that changed between two versions |
-| `search_atlassian` | `text` (req); `max_results` (opt, of each one, default 10, at most 100) | Search a text in Jira and in Confluence at once. If one of them fails, it says so in place of its results. It reads Jira only if the Jira module is enabled too |
+| `compare_page_versions` | `page_id`, `from` (req); `to` (opt, default the current one) | The lines that changed between two versions, at most 50 KB of them (`truncated` says if there are more) |
+| `search_atlassian` | `text` (req); `max_results` (opt, of each one, default 10, at most 100) | Search a text in Jira and in Confluence at once. Quotes and operators do not count. If one of them fails, it says so in place of its results. It reads Jira only if the Jira module is enabled too |
 
 ### Confluence Write (10) — `ENABLE_WRITE=true`
 | Tool | Args | Description |
@@ -538,9 +538,9 @@ ENABLE_WRITE=true ./atlassian-mcp mcp
 | `add_page_attachment` | `page_id`, `path` (req, the whole path of one file, at most 100 MB); `new_version` (opt) | Attach a file to a page. If the page has one with that name, it is refused, or gets a new version with `new_version` |
 | `add_page_labels` | `page_id`, `labels` (req, separated by commas) | Add labels to a page; it keeps the ones it has |
 | `resolve_confluence_comment` | `comment_id` (req); `reopen` (opt) | Resolve an inline comment, or open it again. The ones at the foot of a page cannot be resolved |
-| `update_confluence_comment` | `comment_id`, `body` (req); `lose_format` (opt) | Replace the text of a comment. The answer has the text it had. If the new one loses format, a macro, a mention, a link or an image, it is refused unless `lose_format` |
-| `move_confluence_page` | `page_id`, `target_id` (req); `position` (opt: `append`, the default, `before` or `after`), `lose_place` (opt) | Move a page, with the ones below it. The answer has where it was, and the arguments that put it back. A page without a parent cannot be put back, and needs `lose_place` |
-| `copy_confluence_page` | `page_id`, `parent_id`, `title` (req) | Copy a page under another one, with its attachments, labels and restrictions, and without the pages below it |
+| `update_confluence_comment` | `comment_id`, `body` (req); `lose_format` (opt) | Replace the text of a comment. The answer has the text it had. If the new one loses format (colours and alignment too), a macro, a mention, a link or an image, it is refused unless `lose_format` |
+| `move_confluence_page` | `page_id`, `target_id` (req); `position` (opt: `append`, the default, `before` or `after`), `lose_place` (opt) | Move a page, with the ones below it. The answer has where it was, and the arguments that put it back (as the last one of its parent if `same_order` is false; if its parent is not a page, such as a folder, Confluence may refuse it). The restrictions that it takes from the pages above it change. A page without a parent cannot be put back, and needs `lose_place` |
+| `copy_confluence_page` | `page_id`, `parent_id`, `title` (req) | Copy a page under another one, with its attachments, labels, properties, content of apps and restrictions, and without the pages below it. Confluence does not say that it copies comments or versions |
 
 ---
 

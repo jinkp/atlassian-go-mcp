@@ -59,11 +59,15 @@ func addConfluenceAttachmentWriteTools(s *server.MCPServer, svc confluence.Servi
 			if path == "" {
 				return nil, errors.New("path is required")
 			}
+			newVersion, err := boolArg(req, "new_version")
+			if err != nil {
+				return nil, err
+			}
 			f, err := files.Open(path)
 			if err != nil {
 				return nil, err
 			}
 			defer f.Close()
-			return svc.AddAttachment(ctx, page, f, mcp.ParseBoolean(req, "new_version", false))
+			return svc.AddAttachment(ctx, page, f, newVersion)
 		}))
 }

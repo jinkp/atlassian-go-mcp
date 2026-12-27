@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strconv"
 
 	"github.com/mark3labs/mcp-go/mcp"
 	"github.com/mark3labs/mcp-go/server"
@@ -66,6 +67,31 @@ func requireID(req mcp.CallToolRequest, name string) (int, error) {
 		return 0, fmt.Errorf("%s must be a positive integer", name)
 	}
 	return id, nil
+}
+
+// optionalID reads an argument that is a positive number, or 0 when it is not given.
+func optionalID(req mcp.CallToolRequest, name string) (int, error) {
+	if req.GetArguments()[name] == nil {
+		return 0, nil
+	}
+	return requireID(req, name)
+}
+
+// boolArg reads an argument that is true or false, and false when it is not given.
+// Anything else is an error: read as false, it could do the opposite of what was
+// asked.
+func boolArg(req mcp.CallToolRequest, name string) (bool, error) {
+	switch v := req.GetArguments()[name].(type) {
+	case nil:
+		return false, nil
+	case bool:
+		return v, nil
+	case string:
+		if b, err := strconv.ParseBool(v); err == nil {
+			return b, nil
+		}
+	}
+	return false, fmt.Errorf("%s must be true or false", name)
 }
 
 // limitArg reads max_results: normal when it is not given, and at most most.

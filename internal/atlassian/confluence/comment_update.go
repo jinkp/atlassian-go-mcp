@@ -79,6 +79,9 @@ func (s *ConfluenceService) ResolveComment(ctx context.Context, commentID string
 		return &Resolution{commentID, c.Status, false}, nil
 	}
 	now, err := s.putComment(ctx, c, c.Body.Storage.Value, &resolved)
+	if mayBeDone(err) {
+		return nil, fmt.Errorf("%w. It is not known whether the comment changed: look at it, or try again", err)
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -128,26 +131,23 @@ var (
 	ownID   = regexp.MustCompile(`\s(?:ac:local-id|ac:macro-id|ac:schema-version|local-id)=(?:"[^"]*"|'[^']*')`)
 )
 
-// lostMarkup names what old has and body does not: the format, and the macros,
-// mentions, links and images, which count as another one when they change.
+// lostMarkup names the tags that old has and body does not. One with other
+// attributes is another one: they give the colours, and say who is mentioned.
 func lostMarkup(old, body string) []string {
-	count := func(text string, each func(key, name string)) {
+	count := func(text string, each func(tag, name string)) {
 		for _, m := range openTag.FindAllStringSubmatch(text, -1) {
-			name := strings.ToLower(m[1])
-			switch {
-			case slices.Contains([]string{"p", "br", "span", "div", "tbody", "colgroup", "col"}, name):
-			case strings.Contains(name, ":"), name == "a", name == "img", name == "time":
-				each(name+" "+strings.ReplaceAll(ownID.ReplaceAllString(m[2], ""), "'", `"`), name)
-			default:
-				each(name, name)
+			name, attrs := strings.ToLower(m[1]), ownID.ReplaceAllString(m[2], "")
+			if attrs == "" && slices.Contains([]string{"p", "br", "span", "div", "tbody", "colgroup", "col"}, name) {
+				continue
 			}
+			each(name+strings.ReplaceAll(attrs, "'", `"`), name)
 		}
 	}
 	has := map[string]int{}
-	count(body, func(key, _ string) { has[key]++ })
+	count(body, func(tag, _ string) { has[tag]++ })
 	var lost []string
-	count(old, func(key, name string) {
-		if has[key]--; has[key] < 0 {
+	count(old, func(tag, name string) {
+		if has[tag]--; has[tag] < 0 {
 			lost = append(lost, name)
 		}
 	})

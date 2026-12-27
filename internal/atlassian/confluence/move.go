@@ -165,7 +165,7 @@ type CopiedPage struct {
 }
 
 // CopyPage copies one page under another one, with its attachments, labels,
-// properties and restrictions, and without the pages below it.
+// properties, content of apps and restrictions, and without the pages below it.
 func (s *ConfluenceService) CopyPage(ctx context.Context, pageID, parentID, title string) (*CopiedPage, error) {
 	if err := errors.Join(checkID("page_id", pageID), checkID("parent_id", parentID)); err != nil {
 		return nil, err
@@ -181,7 +181,7 @@ func (s *ConfluenceService) CopyPage(ctx context.Context, pageID, parentID, titl
 		} `json:"space"`
 	}
 	err := s.call(ctx, http.MethodPost, apiV1+"/content/"+pageID+"/copy", map[string]any{
-		"copyAttachments": true, "copyLabels": true, "copyProperties": true,
+		"copyAttachments": true, "copyLabels": true, "copyProperties": true, "copyCustomContents": true,
 		"copyPermissions": true, // without them, a page that few people see would be open to more
 		"pageTitle":       title,
 		"destination":     map[string]any{"type": "parent_page", "value": parentID},

@@ -16,7 +16,7 @@ func addJiraPeopleTools(s *server.MCPServer, svc jira.Service) {
 		readTool(func(ctx context.Context, _ mcp.CallToolRequest) (any, error) { return svc.GetMyself(ctx) }))
 
 	s.AddTool(mcp.NewTool("search_assignable_users",
-		mcp.WithDescription("List the users who can be assigned to a Jira issue, or to a new issue of a project"),
+		mcp.WithDescription("List the users who can be assigned to a Jira issue, or to a new issue of a project. Jira may leave out some without saying it: if somebody is missing, search by name with query"),
 		mcp.WithString("issue_key", mcp.Description("Issue key, e.g. PROJ-123 (this or project_key)")),
 		mcp.WithString("project_key", mcp.Description("Project key, e.g. PROJ (this or issue_key)")),
 		mcp.WithString("query", mcp.Description("Start of the name or of the email (default: all)")),

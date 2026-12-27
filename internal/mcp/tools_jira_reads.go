@@ -47,6 +47,10 @@ func addJiraReadTools(s *server.MCPServer, svc jira.Service) {
 		mcp.WithBoolean("mine", mcp.Description("Only the ones of the owner of the token, and their favourites (default false)")),
 		mcp.WithNumber("max_results", mcp.Description("Most filters to return (default 50, at most 100)"))),
 		readTool(func(ctx context.Context, req mcp.CallToolRequest) (any, error) {
-			return svc.SearchFilters(ctx, mcp.ParseString(req, "name", ""), mcp.ParseBoolean(req, "mine", false), limitArg(req, 50, paging.PageSize))
+			mine, err := boolArg(req, "mine")
+			if err != nil {
+				return nil, err
+			}
+			return svc.SearchFilters(ctx, mcp.ParseString(req, "name", ""), mine, limitArg(req, 50, paging.PageSize))
 		}))
 }

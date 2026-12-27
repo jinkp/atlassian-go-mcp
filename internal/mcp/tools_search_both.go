@@ -34,7 +34,7 @@ type foundIssue struct {
 func addSearchBothTool(s *server.MCPServer, jiraSvc jira.Service, confluenceSvc confluence.Service) {
 	s.AddTool(mcp.NewTool("search_atlassian",
 		mcp.WithDescription("Search a text in Jira issues and in Confluence at once. If one of the two fails, it has an error in place of its results: tell the user. For anything finer, use search_jira_issues or search_confluence."),
-		mcp.WithString("text", mcp.Required(), mcp.Description("Words to look for")),
+		mcp.WithString("text", mcp.Required(), mcp.Description("Words to look for. Quotes and operators such as * or AND are not used as such")),
 		mcp.WithNumber("max_results", mcp.Description("Most results of each one (default 10, at most 100)"))),
 		readTool(func(ctx context.Context, req mcp.CallToolRequest) (any, error) {
 			text, limit := searchWords(mcp.ParseString(req, "text", "")), limitArg(req, 10, paging.PageSize)
