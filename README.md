@@ -143,7 +143,7 @@ first, or all the granular ones.
 | `add_page_labels` | `write:confluence-content`, or `write:label:confluence`, `read:label:confluence` |
 | `get_page_versions`, `compare_page_versions` | `read:page:confluence` |
 | `resolve_confluence_comment`, `update_confluence_comment` | `read:comment:confluence`, `write:comment:confluence` |
-| `move_confluence_page` | `read:page:confluence`, `read:hierarchical-content:confluence`, and `write:confluence-content` or `write:page:confluence` |
+| `move_confluence_page` | `read:page:confluence`, `read:hierarchical-content:confluence`, and `write:confluence-content` or `write:page:confluence`; without `wider_access`, also the reading ones of `copy_confluence_page` |
 | `copy_confluence_page` | `write:confluence-content`, or `write:page:confluence`, `read:content-details:confluence`; without `wider_access`, also `read:content.metadata:confluence`, `read:page:confluence`, and `read:folder:confluence`, `read:whiteboard:confluence`, `read:database:confluence` if there are any above |
 | `search_atlassian` | `search:confluence` or `read:content-details:confluence`, and those of `search_jira_issues` |
 
@@ -539,7 +539,7 @@ ENABLE_WRITE=true ./atlassian-mcp mcp
 | `add_page_labels` | `page_id`, `labels` (req, separated by commas) | Add labels to a page; it keeps the ones it has |
 | `resolve_confluence_comment` | `comment_id` (req); `reopen` (opt) | Resolve an inline comment, or open it again. The ones at the foot of a page cannot be resolved |
 | `update_confluence_comment` | `comment_id`, `body` (req); `lose_format` (opt) | Replace the text of a comment. The answer has the text it had. If the new one loses format (colours and alignment too), a macro, a mention, a link or an image, it is refused unless `lose_format` |
-| `move_confluence_page` | `page_id`, `target_id` (req); `position` (opt: `append`, the default, `before` or `after`), `lose_place` (opt) | Move a page, with the ones below it. The answer has where it was, and the arguments that put it back (as the last one of its parent if `same_order` is false; if its parent is not a page, such as a folder, Confluence may refuse it). The restrictions that it takes from the pages above it change. A page without a parent cannot be put back, and needs `lose_place` |
+| `move_confluence_page` | `page_id`, `target_id` (req); `position` (opt: `append`, the default, `before` or `after`), `lose_place`, `wider_access` (opt) | Move a page, with the ones below it. The answer has where it was, and the arguments that put it back (as the last one of its parent if `same_order` is false; if its parent is not a page, such as a folder, Confluence may refuse it). If something above it restricts who sees or edits it, and is not above the new place, or if that cannot be read, it is refused unless `wider_access`. The permissions of the spaces are not compared. A page without a parent cannot be put back, and needs `lose_place` |
 | `copy_confluence_page` | `page_id`, `parent_id`, `title` (req); `wider_access` (opt) | Copy a page under another one, with its attachments, labels, properties, content of apps and restrictions, and without the pages below it. Confluence does not say that it copies comments or versions. If something above the original restricts who sees or edits it, and is not above the copy, or if that cannot be read, it is refused unless `wider_access`. The permissions of the spaces are not compared |
 
 ---

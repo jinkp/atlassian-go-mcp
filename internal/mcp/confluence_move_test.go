@@ -11,6 +11,10 @@ func moveAPI(t *testing.T) *fakeAPI {
 		"GET /wiki/api/v2/pages/7":                    `{"id":"7","title":"P","spaceId":"1","parentId":"3","parentType":"page"}`,
 		"GET /wiki/api/v2/pages/9":                    `{"id":"9","title":"T","spaceId":"2","parentId":"8","parentType":"page"}`,
 		"GET /wiki/api/v2/pages/10":                   `{"id":"10","title":"Top","spaceId":"2","parentId":null}`,
+		"GET /wiki/api/v2/pages/7/ancestors":          `{"results":[{"id":"3","type":"page"}]}`,
+		"GET /wiki/api/v2/pages/9/ancestors":          `{"results":[{"id":"8","type":"page"}]}`,
+		"GET /wiki/api/v2/pages/10/ancestors":         `{"results":[]}`,
+		"GET /wiki/api/v2/pages/3/restriction-state":  `{"state":"OPEN"}`,
 		"GET /wiki/api/v2/pages/3/direct-children":    `{"results":[{"id":"8","type":"page","childPosition":30},{"id":"6","type":"page","childPosition":-5},{"id":"7","type":"page","childPosition":10}]}`,
 		"PUT /wiki/rest/api/content/7/move/append/9":  `{"pageId":"7"}`,
 		"PUT /wiki/rest/api/content/7/move/before/9":  `{"pageId":"7"}`,
@@ -23,7 +27,8 @@ func TestConfluenceMovePage(t *testing.T) {
 	f.has(f.call("move_confluence_page", args{"page_id": "7", "target_id": "9"}),
 		`"before":{"space_id":"1","parent_id":"3","parent_type":"page"}`,
 		`"put_back":{"page_id":"7","target_id":"6","position":"after","same_order":true}`, `"title":"P"`)
-	f.sent("GET /wiki/api/v2/pages/7", "GET /wiki/api/v2/pages/3/direct-children?limit=250", "PUT /wiki/rest/api/content/7/move/append/9")
+	f.sent("GET /wiki/api/v2/pages/7", "GET /wiki/api/v2/pages/7/ancestors?limit=250", "GET /wiki/api/v2/pages/9/ancestors?limit=250",
+		"GET /wiki/api/v2/pages/3/restriction-state", "GET /wiki/api/v2/pages/3/direct-children?limit=250", "PUT /wiki/rest/api/content/7/move/append/9")
 	f.has(f.log.String(), "move_confluence_page", `"target_id":"9"`)
 
 	const children = "GET /wiki/api/v2/pages/3/direct-children"
@@ -70,6 +75,46 @@ func TestConfluenceMovePageRefuses(t *testing.T) {
 	f.fails("move_confluence_page", args{"page_id": "7", "target_id": "9"}, "not known", `under 3`, `"put_back":{"page_id":"7","target_id":"6","position":"after","same_order":true}`)
 	f.answer["PUT /wiki/rest/api/content/7/move/append/9"] = `400 {"message":"same name"}`
 	f.fails("move_confluence_page", args{"page_id": "7", "target_id": "9"}, "same name")
+}
+
+// A page that leaves what is above it leaves its restrictions too.
+func TestConfluenceMovePageWithWiderAccess(t *testing.T) {
+	f := moveAPI(t)
+	a := args{"page_id": "7", "target_id": "9"}
+	refused := func(want ...string) {
+		t.Helper()
+		f.fails("move_confluence_page", a, append(want, "wider_access")...)
+		if strings.Contains(strings.Join(f.calls, " "), "PUT") {
+			t.Errorf("%q", f.calls)
+		}
+	}
+	const state = "GET /wiki/api/v2/pages/3/restriction-state"
+	f.answer[state] = "403"
+	refused("not known", "page 3")
+	f.answer[state] = `{"state":"EDIT_RESTRICTED"}`
+	refused("edited", "page 3")
+	f.answer[state] = `{"state":"VIEW_RESTRICTED"}`
+	refused("seen", "page 3")
+
+	// next to the page 3, it is not under it
+	f.answer["GET /wiki/api/v2/pages/3"] = `{"id":"3","title":"R","spaceId":"1","parentId":"1","parentType":"page"}`
+	f.answer["GET /wiki/api/v2/pages/3/ancestors"] = `{"results":[{"id":"1","type":"page"}]}`
+	a = args{"page_id": "7", "target_id": "3", "position": "after"}
+	refused("seen", "page 3")
+
+	// in another place of the same parent, the restriction is the same
+	f.answer["GET /wiki/api/v2/pages/6"] = `{"id":"6","title":"S","spaceId":"1","parentId":"3","parentType":"page"}`
+	f.answer["GET /wiki/api/v2/pages/6/ancestors"] = `{"results":[{"id":"3","type":"page"}]}`
+	f.answer["PUT /wiki/rest/api/content/7/move/before/6"] = `{"pageId":"7"}`
+	f.call("move_confluence_page", args{"page_id": "7", "target_id": "6", "position": "before"})
+
+	f.call("move_confluence_page", args{"page_id": "7", "target_id": "9", "wider_access": true})
+	if calls := strings.Join(f.calls, " "); strings.Contains(calls, "ancestors") || strings.Contains(calls, "restriction") {
+		t.Error(calls)
+	}
+	f.has(f.log.String(), `"wider_access":true`)
+	f.fails("move_confluence_page", args{"page_id": "7", "target_id": "9", "wider_access": "yes"}, "true or false")
+	f.sent()
 }
 
 func copyAPI(t *testing.T) *fakeAPI {

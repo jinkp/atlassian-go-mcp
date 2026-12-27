@@ -12,12 +12,14 @@ import (
 
 // MoveRequest moves a page: append puts it under the target, and before and after
 // next to it. LosePlace accepts to move a page that has no parent, which cannot be
-// put back.
+// put back. WiderAccess accepts that more people may see or edit it in the new place,
+// because of the pages above it.
 type MoveRequest struct {
-	PageID    string `json:"page_id"`
-	TargetID  string `json:"target_id"`
-	Position  string `json:"position"`
-	LosePlace bool   `json:"-"`
+	PageID      string `json:"page_id"`
+	TargetID    string `json:"target_id"`
+	Position    string `json:"position"`
+	LosePlace   bool   `json:"-"`
+	WiderAccess bool   `json:"-"`
 }
 
 // PagePlace is where a page is.
@@ -77,6 +79,11 @@ func (s *ConfluenceService) MovePage(ctx context.Context, r MoveRequest) (*MoveR
 		if target.ParentID == "" {
 			// documented: such a page does not show up in the tree of the space
 			return nil, fmt.Errorf("confluence: page %s has no parent, and next to it the page would be at the top level of the space, where it is hard to find: use append", r.TargetID)
+		}
+	}
+	if !r.WiderAccess {
+		if err := s.sameAccess(ctx, r.PageID, r.TargetID, r.Position == "append"); err != nil {
+			return nil, fmt.Errorf("%w. To move it anyway, use wider_access", err)
 		}
 	}
 	out := &MoveResult{Title: page.Title, MoveRequest: r, Before: PagePlace{page.SpaceID, page.ParentID, page.ParentType}}
@@ -181,7 +188,7 @@ func (s *ConfluenceService) CopyPage(ctx context.Context, pageID, parentID, titl
 		return nil, errors.New("confluence: title is required: a space cannot have two pages with the same one")
 	}
 	if !widerAccess {
-		if err := s.sameAccess(ctx, pageID, parentID); err != nil {
+		if err := s.sameAccess(ctx, pageID, parentID, true); err != nil {
 			return nil, fmt.Errorf("%w. To copy it anyway, use wider_access", err)
 		}
 	}

@@ -37,20 +37,20 @@ func (s *ConfluenceService) getAncestors(ctx context.Context, id string) ([]ance
 	return nil, errors.New("confluence: the page has too many levels above it")
 }
 
-// sameAccess returns an error if a page that goes under parentID could be seen or
-// edited by more people than pageID, because something above pageID has restrictions
-// and is not above the new place, or if it cannot be known.
-func (s *ConfluenceService) sameAccess(ctx context.Context, pageID, parentID string) error {
+// sameAccess returns an error if pageID, or its copy, could be seen or edited by more
+// people under target, or next to it when under is false: something above pageID has
+// restrictions and is not above the new place, or it cannot be known.
+func (s *ConfluenceService) sameAccess(ctx context.Context, pageID, target string, under bool) error {
 	above, err := s.getAncestors(ctx, pageID)
 	if err != nil {
 		return fmt.Errorf("it is not known whether what is above page %s restricts it: %w", pageID, err)
 	}
-	there, err := s.getAncestors(ctx, parentID)
+	there, err := s.getAncestors(ctx, target)
 	if err != nil {
-		return fmt.Errorf("it is not known what is above page %s: %w", parentID, err)
+		return fmt.Errorf("it is not known what is above page %s: %w", target, err)
 	}
 	for _, a := range above {
-		if a.ID == parentID || slices.ContainsFunc(there, func(b ancestor) bool { return b.ID == a.ID }) {
+		if under && a.ID == target || slices.ContainsFunc(there, func(b ancestor) bool { return b.ID == a.ID }) {
 			continue // it is above both
 		}
 		var is struct {
@@ -66,9 +66,9 @@ func (s *ConfluenceService) sameAccess(ctx context.Context, pageID, parentID str
 		switch is.State {
 		case "OPEN":
 		case "VIEW_RESTRICTED":
-			return fmt.Errorf("confluence: the %s %s, which is above page %s, restricts who can see it, and the copy could be seen by more people", a.Type, a.ID, pageID)
+			return fmt.Errorf("confluence: the %s %s, which is above page %s, restricts who can see it, and in the new place it could be seen by more people", a.Type, a.ID, pageID)
 		case "EDIT_RESTRICTED":
-			return fmt.Errorf("confluence: the %s %s, which is above page %s, restricts who can edit it, and the copy could be edited by more people", a.Type, a.ID, pageID)
+			return fmt.Errorf("confluence: the %s %s, which is above page %s, restricts who can edit it, and in the new place it could be edited by more people", a.Type, a.ID, pageID)
 		default:
 			return fmt.Errorf("confluence: it is not known whether the %s %s, which is above page %s, restricts it: its state is %q", a.Type, a.ID, pageID, is.State)
 		}
