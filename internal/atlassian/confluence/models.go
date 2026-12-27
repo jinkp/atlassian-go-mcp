@@ -164,6 +164,9 @@ type Service interface {
 	ListAttachments(ctx context.Context, pageID string, limit int, cursor string) (*AttachmentList, error)
 	DownloadAttachment(ctx context.Context, id, pageID string, folder *os.Root) (*Attachment, string, error)
 	AddAttachment(ctx context.Context, pageID string, f *os.File, newVersion bool) (*Attachment, error)
+	// Labels
+	GetLabels(ctx context.Context, pageID string, limit int, cursor string) (*LabelList, error)
+	AddLabels(ctx context.Context, pageID string, names []string) ([]string, error)
 	// Search
 	SearchContent(ctx context.Context, cql string, limit int) ([]SearchResult, error)
 }

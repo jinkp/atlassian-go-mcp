@@ -1537,6 +1537,7 @@ func NewAtlassianServer(svc jira.Service, agileSvc agile.AgileService, goalsSvc 
 			ToolSearchConfluence(confluenceSvc),
 		)
 		addConfluenceAttachmentTools(s, confluenceSvc, files)
+		addConfluenceLabelTools(s, confluenceSvc)
 	}
 
 	// --- CONFLUENCE WRITE (4 tools) ---
@@ -1656,6 +1657,7 @@ func NewAtlassianServer(svc jira.Service, agileSvc agile.AgileService, goalsSvc 
 			ToolCreateInlineComment(confluenceSvc, log),
 		)
 		addConfluenceAttachmentWriteTools(s, confluenceSvc, files, log)
+		addConfluenceLabelWriteTools(s, confluenceSvc, log)
 	}
 
 	return s

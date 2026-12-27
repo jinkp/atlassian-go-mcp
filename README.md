@@ -3,7 +3,7 @@
 A Go platform that exposes Atlassian Cloud APIs via **three binaries**:
 
 - **`atlassian`** — CLI for humans (50+ commands)
-- **`atlassian-mcp`** — MCP server for AI agents (103 tools — Claude Code, OpenCode, Cursor, etc.)
+- **`atlassian-mcp`** — MCP server for AI agents (105 tools — Claude Code, OpenCode, Cursor, etc.)
 - **`atlassian-api`** — REST API server for dashboards and integrations (71 endpoints)
 
 ---
@@ -42,7 +42,7 @@ atlassian-mcp version --check
 | Binary | Location | Description |
 |--------|----------|-------------|
 | `atlassian.exe` | `~/.mcp/atlassian/` | CLI — 50+ commands |
-| `atlassian-mcp.exe` | `~/.mcp/atlassian/` | MCP server — 103 tools |
+| `atlassian-mcp.exe` | `~/.mcp/atlassian/` | MCP server — 105 tools |
 | `atlassian-api.exe` | `~/.mcp/atlassian/` | REST API — 71 endpoints |
 
 ### Selective module loading (MCP)
@@ -56,7 +56,7 @@ atlassian-mcp mcp --enable jira,agile        # 34 tools
 atlassian-mcp mcp --enable goals,metrics     # 10 tools
 atlassian-mcp mcp --enable bitbucket         # 31 tools (Bitbucket only)
 atlassian-mcp mcp --enable bitbucket-read    # 18 read-only tools
-atlassian-mcp mcp --enable all               # 103 tools (with Confluence)
+atlassian-mcp mcp --enable all               # 105 tools (with Confluence)
 ```
 
 Available modules: `jira`, `agile`, `goals`, `metrics`, `releases`, `projects`,
@@ -139,6 +139,8 @@ first, or all the granular ones.
 | `search_filters` | `read:jira-work`, or `read:filter:jira`, `read:jql:jira`, `read:project:jira`, `read:project-role:jira`, `read:user:jira`, `read:group:jira`, `read:application-role:jira`, `read:avatar:jira`, `read:issue-type-hierarchy:jira` |
 | `watch_issue` | `write:jira-work`, or `write:issue.watcher:jira`; with `stop`, also the ones of `get_current_user` |
 | `convert_issue` | `read:jira-work` and `write:jira-work`, or `write:issue:jira`, `read:issue:jira`, `read:issue-status:jira`, `read:issue-type:jira`, `read:status:jira`, and those to read an issue |
+| `get_page_labels` | `read:page:confluence` |
+| `add_page_labels` | `write:confluence-content`, or `write:label:confluence`, `read:label:confluence` |
 
 ### Local files
 
@@ -358,7 +360,7 @@ atlassian bitbucket pr open <id>        # open the PR in your browser
 
 ---
 
-## MCP Server — 103 Tools
+## MCP Server — 105 Tools
 
 ```bash
 # Start server
@@ -504,7 +506,7 @@ ENABLE_WRITE=true ./atlassian-mcp mcp
 | `bb_update_pr_comment` | `pr_id`, `comment_id`, `message` (req) | Replace the whole text of a comment of a pull request; `previous_message` is the text that it had |
 | `bb_create_branch` | `name`, `from` (req, a hash or a branch) | Create a branch |
 
-### Confluence Read (9) — only with `--enable all` or `--enable ...,confluence`
+### Confluence Read (10) — only with `--enable all` or `--enable ...,confluence`
 | Tool | Args | Description |
 |------|------|-------------|
 | `get_confluence_page` | `page_id` (req); `body_format` (opt) | Get page by ID |
@@ -516,8 +518,9 @@ ENABLE_WRITE=true ./atlassian-mcp mcp
 | `get_comment_children` | `comment_id` (req); `limit`, `cursor` (opt) | List replies to a comment |
 | `search_confluence` | `cql` (req); `limit` (opt) | Search with CQL |
 | `get_page_attachments` | `page_id`, or `attachment_id` and `folder`; `limit` (opt, default 50, at most 250), `cursor` (opt) | With `page_id`, list the attachments. With the other two, download one (at most 100 MB) to an existing folder, given by its whole path; with the three, only if the attachment is of that page. It never replaces a file |
+| `get_page_labels` | `page_id` (req); `limit` (opt, default 50, at most 250), `cursor` (opt) | List the labels of a page |
 
-### Confluence Write (5) — `ENABLE_WRITE=true`
+### Confluence Write (6) — `ENABLE_WRITE=true`
 | Tool | Args | Description |
 |------|------|-------------|
 | `create_confluence_page` | `space_id`, `title`, `body` (req); `parent_id`, `status` (opt) | Create page |
@@ -525,6 +528,7 @@ ENABLE_WRITE=true ./atlassian-mcp mcp
 | `create_footer_comment` | `page_id`, `body` (req); `parent_comment_id` (opt) | Comment on a page |
 | `create_inline_comment` | `page_id`, `body`, `text_selection` (req); `text_selection_match_count`, `text_selection_match_index` (opt) | Comment on selected text |
 | `add_page_attachment` | `page_id`, `path` (req, the whole path of one file, at most 100 MB); `new_version` (opt) | Attach a file to a page. If the page has one with that name, it is refused, or gets a new version with `new_version` |
+| `add_page_labels` | `page_id`, `labels` (req, separated by commas) | Add labels to a page; it keeps the ones it has |
 
 ---
 
@@ -705,7 +709,7 @@ atlassian-go-mcp/
 │   │   ├── projects/            # list, get, search, update
 │   │   └── teams/               # list, get, members
 │   ├── mcp/
-│   │   └── main.go              # MCP stdio server (103 tools)
+│   │   └── main.go              # MCP stdio server (105 tools)
 │   └── api/
 │       └── main.go              # REST API server (71 endpoints)
 ├── internal/
