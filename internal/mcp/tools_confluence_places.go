@@ -22,4 +22,14 @@ func addConfluencePlaceTools(s *server.MCPServer, svc confluence.Service, log au
 			fields["page_id"], fields["target_id"], fields["position"], fields["lose_place"] = r.PageID, r.TargetID, r.Position, r.LosePlace
 			return svc.MovePage(ctx, r)
 		}))
+	s.AddTool(mcp.NewTool("copy_confluence_page",
+		mcp.WithDescription("Copy one Confluence page under another page, with its attachments, labels and restrictions. The pages below it are not copied. Requires ENABLE_WRITE=true."),
+		mcp.WithString("page_id", mcp.Required(), mcp.Description("ID of the page to copy")),
+		mcp.WithString("parent_id", mcp.Required(), mcp.Description("ID of the page that the copy goes under")),
+		mcp.WithString("title", mcp.Required(), mcp.Description("Title of the copy. A space cannot have two pages with the same title"))),
+		writeTool(log, "copy_confluence_page", "confluence", func(ctx context.Context, req mcp.CallToolRequest, fields map[string]any) (any, error) {
+			page, parent, title := mcp.ParseString(req, "page_id", ""), mcp.ParseString(req, "parent_id", ""), mcp.ParseString(req, "title", "")
+			fields["page_id"], fields["parent_id"], fields["title"] = page, parent, title
+			return svc.CopyPage(ctx, page, parent, title)
+		}))
 }

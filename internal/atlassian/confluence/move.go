@@ -154,3 +154,43 @@ func (s *ConfluenceService) putBack(ctx context.Context, id string, page *placed
 	under.SameOrder = i == len(children)-1
 	return under, nil
 }
+
+// CopiedPage is the new page of a copy.
+type CopiedPage struct {
+	PageID     string `json:"page_id"`
+	Title      string `json:"title"`
+	SpaceKey   string `json:"space_key,omitempty"`
+	ParentID   string `json:"parent_id"`
+	CopiedFrom string `json:"copied_from"`
+}
+
+// CopyPage copies one page under another one, with its attachments, labels,
+// properties and restrictions, and without the pages below it.
+func (s *ConfluenceService) CopyPage(ctx context.Context, pageID, parentID, title string) (*CopiedPage, error) {
+	if err := errors.Join(checkID("page_id", pageID), checkID("parent_id", parentID)); err != nil {
+		return nil, err
+	}
+	if title == "" {
+		return nil, errors.New("confluence: title is required: a space cannot have two pages with the same one")
+	}
+	var made struct {
+		ID    string `json:"id"`
+		Title string `json:"title"`
+		Space struct {
+			Key string `json:"key"`
+		} `json:"space"`
+	}
+	err := s.call(ctx, http.MethodPost, apiV1+"/content/"+pageID+"/copy", map[string]any{
+		"copyAttachments": true, "copyLabels": true, "copyProperties": true,
+		"copyPermissions": true, // without them, a page that few people see would be open to more
+		"pageTitle":       title,
+		"destination":     map[string]any{"type": "parent_page", "value": parentID},
+	}, &made)
+	if mayBeDone(err) {
+		return nil, fmt.Errorf("%w. It is not known whether the copy was made: look for %q under %s before you try again", err, title, parentID)
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &CopiedPage{made.ID, made.Title, made.Space.Key, parentID, pageID}, nil
+}

@@ -175,6 +175,7 @@ type Service interface {
 	UpdateComment(ctx context.Context, commentID, body string, loseFormat bool) (*CommentUpdate, error)
 	// Places
 	MovePage(ctx context.Context, r MoveRequest) (*MoveResult, error)
+	CopyPage(ctx context.Context, pageID, parentID, title string) (*CopiedPage, error)
 	// Search
 	SearchContent(ctx context.Context, cql string, limit int) ([]SearchResult, error)
 }

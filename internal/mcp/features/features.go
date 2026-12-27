@@ -51,7 +51,7 @@ var moduleToolCounts = map[string][2]int{
 	ModuleProjects:   {3, 1},
 	ModuleTeams:      {3, 0},
 	ModuleBitbucket:  {18, 13},
-	ModuleConfluence: {12, 9},
+	ModuleConfluence: {12, 10},
 }
 
 // FeatureSet holds the enabled modules and their access levels.
