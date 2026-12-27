@@ -127,8 +127,14 @@ func (t *RetryTransport) RoundTrip(r *http.Request) (*http.Response, error) {
 			}
 		}
 
-		// Clone request per attempt so the body (if any) can be re-read.
+		// The first attempt reads the body: the next ones need another copy of it.
+		// Without this, HTTP/2 sends the request again with an empty body.
 		req := r.Clone(r.Context())
+		if attempt > 0 && r.GetBody != nil {
+			if req.Body, err = r.GetBody(); err != nil {
+				return nil, err
+			}
+		}
 		resp, err = inner.RoundTrip(req)
 		if err != nil {
 			return nil, err
@@ -137,6 +143,9 @@ func (t *RetryTransport) RoundTrip(r *http.Request) (*http.Response, error) {
 		if resp.StatusCode != http.StatusTooManyRequests {
 			// Not a 429 — return immediately regardless of status code.
 			return resp, nil
+		}
+		if r.Body != nil && r.Body != http.NoBody && r.GetBody == nil {
+			return resp, nil // the body cannot be sent again
 		}
 
 		// 429: check for Retry-After header before using exponential backoff.
