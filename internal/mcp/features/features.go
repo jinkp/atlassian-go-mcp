@@ -40,7 +40,8 @@ var allModules = []string{
 	ModuleConfluence,
 }
 
-// moduleToolCounts maps module → [readCount, writeCount].
+// moduleToolCounts maps module → [readCount, writeCount]. A test of the MCP
+// server compares it with the tools that are registered.
 // jira:       get_jira_issue, search_jira_issues, get_jira_transitions, get_jira_epics,
 //             lookup_jira_account_id, get_issue_comments, get_issue_link_types,
 //             get_issue_type_metadata (8 read)
@@ -61,7 +62,7 @@ var allModules = []string{
 //             (0 write)
 // bitbucket:  bb_list_repos, bb_list_prs, bb_get_pr, bb_pr_comments, bb_pr_commits,
 //             bb_pr_files, bb_pr_diff, bb_pr_checks, bb_pr_reviewers, bb_list_branches,
-//             bb_stale_branches, bb_list_pipelines (12 read)
+//             bb_stale_branches, bb_list_pipelines, bb_get_file (13 read)
 //             bb_create_pr, bb_comment_pr, bb_update_pr, bb_approve_pr, bb_decline_pr,
 //             bb_merge_pr, bb_run_pipeline, bb_create_pr_task, bb_resolve_pr_task (9 write)
 // confluence: get_confluence_page, get_pages_in_space, get_confluence_spaces,
@@ -77,7 +78,7 @@ var moduleToolCounts = map[string][2]int{
 	ModuleReleases:   {5, 2},
 	ModuleProjects:   {3, 1},
 	ModuleTeams:      {3, 0},
-	ModuleBitbucket:  {12, 9},
+	ModuleBitbucket:  {13, 9},
 	ModuleConfluence: {8, 4},
 }
 
@@ -167,7 +168,7 @@ func (f *FeatureSet) IsEnabled(module string, write bool) bool {
 }
 
 // EnabledToolCount returns the total number of tools that would be registered
-// given this FeatureSet. A nil receiver returns the total tool count (79).
+// given this FeatureSet. A nil receiver returns the total tool count.
 func (f *FeatureSet) EnabledToolCount() int {
 	if f == nil {
 		return TotalToolCount()
@@ -188,7 +189,7 @@ func (f *FeatureSet) EnabledToolCount() int {
 	return count
 }
 
-// TotalToolCount returns the total number of tools across all modules (currently 79).
+// TotalToolCount returns the total number of tools across all modules.
 func TotalToolCount() int {
 	n := 0
 	for _, c := range moduleToolCounts {

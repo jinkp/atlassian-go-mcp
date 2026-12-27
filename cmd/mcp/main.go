@@ -243,7 +243,7 @@ func newMCPCommand() *cobra.Command {
 	cmd.Flags().StringVar(&enableFlag, "enable", features.DefaultProfile,
 		"Comma-separated modules to enable (default: all modules except Confluence).\n"+
 			"Suffix -read or -write for access control (e.g. jira-read,agile).\n"+
-			"Use 'all' to enable every module including Confluence (79 tools).\n"+
+			fmt.Sprintf("Use 'all' to enable every module including Confluence (%d tools).\n", features.TotalToolCount())+
 			"Add ',confluence' to the default list to include only the Confluence module.\n"+
 			"Default lean profile: "+features.DefaultProfile)
 	return cmd

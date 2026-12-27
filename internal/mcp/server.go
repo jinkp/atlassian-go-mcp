@@ -90,7 +90,7 @@ func incompleteList(what, narrower string) string {
 }
 
 // NewAtlassianServer creates a configured MCPServer with Atlassian tools registered
-// according to the provided FeatureSet. A nil FeatureSet enables all 79 tools (backward compat).
+// according to the provided FeatureSet. A nil FeatureSet enables all tools (backward compat).
 // log receives an entry for every write operation (after WriteGuardCheck passes).
 func NewAtlassianServer(svc jira.Service, agileSvc agile.AgileService, goalsSvc goals.GoalsService, releasesSvc releases.ReleasesService, projectsSvc projects.ProjectsService, teamsSvc teams.TeamsService, bitbucketSvc bitbucket.BitbucketService, confluenceSvc confluence.Service, log audit.Logger, fs *features.FeatureSet) *server.MCPServer {
 	s := server.NewMCPServer(
@@ -1566,7 +1566,7 @@ func NewAtlassianServer(svc jira.Service, agileSvc agile.AgileService, goalsSvc 
 // an audit.Logger, and a FeatureSet into the MCP server and starts the stdio loop.
 // Blocks until the server exits. Call from cmd/mcp after setting log.SetOutput(os.Stderr)
 // to guarantee stdout discipline.
-// A nil FeatureSet enables all 79 tools.
+// A nil FeatureSet enables all tools.
 func StartServer(svc jira.Service, agileSvc agile.AgileService, goalsSvc goals.GoalsService, releasesSvc releases.ReleasesService, projectsSvc projects.ProjectsService, teamsSvc teams.TeamsService, bitbucketSvc bitbucket.BitbucketService, confluenceSvc confluence.Service, auditLog audit.Logger, fs *features.FeatureSet) error {
 	s := NewAtlassianServer(svc, agileSvc, goalsSvc, releasesSvc, projectsSvc, teamsSvc, bitbucketSvc, confluenceSvc, auditLog, fs)
 	return server.ServeStdio(s)

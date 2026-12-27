@@ -4,7 +4,7 @@ A Go platform that exposes Atlassian Cloud APIs via **three binaries**:
 
 - **`atlassian`** — CLI for humans (50+ commands)
 - **`atlassian-mcp`** — MCP server for AI agents (80 tools — Claude Code, OpenCode, Cursor, etc.)
-- **`atlassian-api`** — REST API server for dashboards and integrations (31 endpoints)
+- **`atlassian-api`** — REST API server for dashboards and integrations (71 endpoints)
 
 ---
 
@@ -43,7 +43,7 @@ atlassian-mcp version --check
 |--------|----------|-------------|
 | `atlassian.exe` | `~/.mcp/atlassian/` | CLI — 50+ commands |
 | `atlassian-mcp.exe` | `~/.mcp/atlassian/` | MCP server — 80 tools |
-| `atlassian-api.exe` | `~/.mcp/atlassian/` | REST API — 31 endpoints |
+| `atlassian-api.exe` | `~/.mcp/atlassian/` | REST API — 71 endpoints |
 
 ### Selective module loading (MCP)
 
@@ -452,7 +452,7 @@ ENABLE_WRITE=true ./atlassian-mcp mcp
 
 ---
 
-## REST API — 52 Endpoints
+## REST API — 71 Endpoints
 
 ```bash
 ./atlassian-api --port 8080 [--read-only]
@@ -473,6 +473,13 @@ POST /jira/issues                          (X-Enable-Write: true)
 PUT  /jira/issues/{key}                    (X-Enable-Write: true)
 GET  /jira/issues/{key}/transitions
 POST /jira/issues/{key}/transitions        (X-Enable-Write: true)
+GET  /jira/issues/{key}/comments
+POST /jira/issues/{key}/comments           (X-Enable-Write: true)
+POST /jira/issues/{key}/worklogs           (X-Enable-Write: true)
+POST /jira/issues/links                    (X-Enable-Write: true)
+GET  /jira/issues/link-types
+GET  /jira/users/search?query=...
+GET  /jira/projects/{key}/issue-types
 
 # Agile
 GET  /agile/boards?project=...
@@ -530,6 +537,20 @@ POST /bitbucket/pullrequests/{id}/merge             (X-Enable-Write: true)
 POST /bitbucket/pullrequests/{id}/tasks             (X-Enable-Write: true)
 PUT  /bitbucket/pullrequests/{id}/tasks/{taskId}    (X-Enable-Write: true)
 POST /bitbucket/pipelines                           (X-Enable-Write: true)
+
+# Confluence
+GET  /confluence/pages/{pageId}
+GET  /confluence/spaces/{spaceId}/pages
+GET  /confluence/spaces
+GET  /confluence/pages/{pageId}/descendants
+GET  /confluence/pages/{pageId}/footer-comments
+GET  /confluence/pages/{pageId}/inline-comments
+GET  /confluence/comments/{commentId}/children
+GET  /confluence/search?cql=...
+POST /confluence/pages                              (X-Enable-Write: true)
+PUT  /confluence/pages/{pageId}                     (X-Enable-Write: true)
+POST /confluence/footer-comments                    (X-Enable-Write: true)
+POST /confluence/inline-comments                    (X-Enable-Write: true)
 ```
 
 ### Error format
@@ -610,7 +631,7 @@ atlassian-go-mcp/
 │   ├── mcp/
 │   │   └── main.go              # MCP stdio server (80 tools)
 │   └── api/
-│       └── main.go              # REST API server (31 endpoints)
+│       └── main.go              # REST API server (71 endpoints)
 ├── internal/
 │   ├── atlassian/
 │   │   ├── client/              # HTTP, BasicAuth, IdempotencyTransport, RetryTransport

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"os"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -151,6 +152,7 @@ func TestWriteGuardCheck(t *testing.T) {
 // --- TestLogStartupDiagnostics ---
 
 func TestLogStartupDiagnostics(t *testing.T) {
+	total := strconv.Itoa(features.TotalToolCount())
 	tests := []struct {
 		name        string
 		enableWrite string
@@ -165,7 +167,7 @@ func TestLogStartupDiagnostics(t *testing.T) {
 				"[atlassian-mcp] version:",
 				"[atlassian-mcp] modules: all modules enabled (rw)",
 				"[atlassian-mcp] write guard: enabled (ENABLE_WRITE=true)",
-				"[atlassian-mcp] tools: 79/79 registered",
+				"[atlassian-mcp] tools: " + total + "/" + total + " registered",
 			},
 		},
 		{
@@ -176,7 +178,7 @@ func TestLogStartupDiagnostics(t *testing.T) {
 				"[atlassian-mcp] version:",
 				"[atlassian-mcp] modules: jira(rw)",
 				"[atlassian-mcp] write guard: disabled (ENABLE_WRITE=)",
-				"[atlassian-mcp] tools: 14/79 registered",
+				"[atlassian-mcp] tools: 14/" + total + " registered",
 			},
 		},
 		{
@@ -187,7 +189,7 @@ func TestLogStartupDiagnostics(t *testing.T) {
 				"[atlassian-mcp] version:",
 				"[atlassian-mcp] modules: jira(r)",
 				"[atlassian-mcp] write guard: enabled (ENABLE_WRITE=true)",
-				"[atlassian-mcp] tools: 8/79 registered",
+				"[atlassian-mcp] tools: 8/" + total + " registered",
 			},
 		},
 	}
@@ -484,7 +486,7 @@ func TestNewAtlassianServer_HasTools(t *testing.T) {
 	teamsSvc := &mockServerTeamsService{}
 	bitbucketSvc := &mockServerBitbucketService{}
 	confluenceSvc := &mockServerConfluenceService{}
-	// nil FeatureSet → all 79 tools registered (backward-compat default)
+	// nil FeatureSet → all tools registered (backward-compat default)
 	s := mcpserver.NewAtlassianServer(svc, agileSvc, goalsSvc, releasesSvc, projectsSvc, teamsSvc, bitbucketSvc, confluenceSvc, audit.NewNoopLogger(), nil)
 	if s == nil {
 		t.Fatal("NewAtlassianServer returned nil")
