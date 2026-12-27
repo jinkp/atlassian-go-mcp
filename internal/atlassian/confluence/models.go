@@ -176,6 +176,7 @@ type Service interface {
 	// Places
 	MovePage(ctx context.Context, r MoveRequest) (*MoveResult, error)
 	CopyPage(ctx context.Context, pageID, parentID, title string) (*CopiedPage, error)
+	SearchText(ctx context.Context, words string, limit int) ([]Found, bool, error)
 	// Search
 	SearchContent(ctx context.Context, cql string, limit int) ([]SearchResult, error)
 }

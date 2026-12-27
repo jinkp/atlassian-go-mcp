@@ -533,3 +533,7 @@ func TestNewAtlassianServer_FeatureGating(t *testing.T) {
 		})
 	}
 }
+
+func (m *mockServerConfluenceService) SearchText(context.Context, string, int) ([]confluence.Found, bool, error) {
+	return []confluence.Found{}, false, nil
+}

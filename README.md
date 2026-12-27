@@ -3,7 +3,7 @@
 A Go platform that exposes Atlassian Cloud APIs via **three binaries**:
 
 - **`atlassian`** — CLI for humans (50+ commands)
-- **`atlassian-mcp`** — MCP server for AI agents (111 tools — Claude Code, OpenCode, Cursor, etc.)
+- **`atlassian-mcp`** — MCP server for AI agents (112 tools — Claude Code, OpenCode, Cursor, etc.)
 - **`atlassian-api`** — REST API server for dashboards and integrations (71 endpoints)
 
 ---
@@ -42,7 +42,7 @@ atlassian-mcp version --check
 | Binary | Location | Description |
 |--------|----------|-------------|
 | `atlassian.exe` | `~/.mcp/atlassian/` | CLI — 50+ commands |
-| `atlassian-mcp.exe` | `~/.mcp/atlassian/` | MCP server — 111 tools |
+| `atlassian-mcp.exe` | `~/.mcp/atlassian/` | MCP server — 112 tools |
 | `atlassian-api.exe` | `~/.mcp/atlassian/` | REST API — 71 endpoints |
 
 ### Selective module loading (MCP)
@@ -56,7 +56,7 @@ atlassian-mcp mcp --enable jira,agile        # 34 tools
 atlassian-mcp mcp --enable goals,metrics     # 10 tools
 atlassian-mcp mcp --enable bitbucket         # 31 tools (Bitbucket only)
 atlassian-mcp mcp --enable bitbucket-read    # 18 read-only tools
-atlassian-mcp mcp --enable all               # 111 tools (with Confluence)
+atlassian-mcp mcp --enable all               # 112 tools (with Confluence)
 ```
 
 Available modules: `jira`, `agile`, `goals`, `metrics`, `releases`, `projects`,
@@ -145,6 +145,7 @@ first, or all the granular ones.
 | `resolve_confluence_comment`, `update_confluence_comment` | `read:comment:confluence`, `write:comment:confluence` |
 | `move_confluence_page` | `read:page:confluence`, `read:hierarchical-content:confluence`, and `write:confluence-content` or `write:page:confluence` |
 | `copy_confluence_page` | `write:confluence-content`, or `write:page:confluence`, `read:content-details:confluence` |
+| `search_atlassian` | `search:confluence` or `read:content-details:confluence`, and those of `search_jira_issues` |
 
 ### Local files
 
@@ -364,7 +365,7 @@ atlassian bitbucket pr open <id>        # open the PR in your browser
 
 ---
 
-## MCP Server — 111 Tools
+## MCP Server — 112 Tools
 
 ```bash
 # Start server
@@ -510,7 +511,7 @@ ENABLE_WRITE=true ./atlassian-mcp mcp
 | `bb_update_pr_comment` | `pr_id`, `comment_id`, `message` (req) | Replace the whole text of a comment of a pull request; `previous_message` is the text that it had |
 | `bb_create_branch` | `name`, `from` (req, a hash or a branch) | Create a branch |
 
-### Confluence Read (12) — only with `--enable all` or `--enable ...,confluence`
+### Confluence Read (13) — only with `--enable all` or `--enable ...,confluence`
 | Tool | Args | Description |
 |------|------|-------------|
 | `get_confluence_page` | `page_id` (req); `body_format` (opt) | Get page by ID |
@@ -525,6 +526,7 @@ ENABLE_WRITE=true ./atlassian-mcp mcp
 | `get_page_labels` | `page_id` (req); `limit` (opt, default 50, at most 250), `cursor` (opt) | List the labels of a page |
 | `get_page_versions` | `page_id` (req); `limit` (opt, default 25, at most 250), `cursor` (opt) | List the versions of a page, the last one first |
 | `compare_page_versions` | `page_id`, `from` (req); `to` (opt, default the current one) | The lines that changed between two versions |
+| `search_atlassian` | `text` (req); `max_results` (opt, of each one, default 10, at most 100) | Search a text in Jira and in Confluence at once. If one of them fails, it says so in place of its results. It reads Jira only if the Jira module is enabled too |
 
 ### Confluence Write (10) — `ENABLE_WRITE=true`
 | Tool | Args | Description |
@@ -719,7 +721,7 @@ atlassian-go-mcp/
 │   │   ├── projects/            # list, get, search, update
 │   │   └── teams/               # list, get, members
 │   ├── mcp/
-│   │   └── main.go              # MCP stdio server (111 tools)
+│   │   └── main.go              # MCP stdio server (112 tools)
 │   └── api/
 │       └── main.go              # REST API server (71 endpoints)
 ├── internal/

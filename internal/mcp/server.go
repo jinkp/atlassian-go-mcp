@@ -1537,6 +1537,11 @@ func NewAtlassianServer(svc jira.Service, agileSvc agile.AgileService, goalsSvc 
 			ToolSearchConfluence(confluenceSvc),
 		)
 		addConfluenceAttachmentTools(s, confluenceSvc, files)
+		searched := svc
+		if !fs.IsEnabled(features.ModuleJira, false) {
+			searched = nil
+		}
+		addSearchBothTool(s, searched, confluenceSvc)
 		addConfluenceVersionTools(s, confluenceSvc)
 		addConfluenceLabelTools(s, confluenceSvc)
 	}
