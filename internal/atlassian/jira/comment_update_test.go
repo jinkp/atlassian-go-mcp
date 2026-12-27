@@ -1,0 +1,84 @@
+package jira_test
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"io"
+	"net/http"
+	"strings"
+	"testing"
+
+	"github.com/jinkp/atlassian-go-mcp/internal/atlassian/jira"
+)
+
+const richBody = `{"type":"doc","version":1,"content":[
+ {"type":"paragraph","content":[{"type":"text","text":"Hello "},{"type":"mention","attrs":{"id":"1","text":"@Ana"}},{"type":"hardBreak"},{"type":"text","text":"second"}]},
+ {"type":"bulletList","content":[{"type":"listItem","content":[{"type":"paragraph","content":[{"type":"text","text":"one"}]}]},{"type":"listItem","content":[{"type":"paragraph","content":[{"type":"inlineCard","attrs":{"url":"https://x.test/1"}}]}]}]},
+ {"type":"mediaSingle","content":[{"type":"media","attrs":{"id":"9"}}]}]}`
+
+func TestUpdateComment(t *testing.T) {
+	const restricted = `{"type":"role","value":"Administrators","identifier":"Administrators"}`
+	for name, c := range map[string]struct{ extra, wantVisibility string }{
+		"plain":      {"", ""},
+		"restricted": {`,"visibility":` + restricted, restricted},
+		// Jira refuses the visibility in an answer to another comment
+		"child": {`,"parentId":77,"visibility":` + restricted, ""},
+	} {
+		var sent map[string]json.RawMessage
+		svc := newJira(t, func(w http.ResponseWriter, r *http.Request) {
+			if r.URL.Path != "/rest/api/3/issue/A-1/comment/10" {
+				t.Errorf("path %s", r.URL.Path)
+			}
+			body := richBody
+			if r.Method == http.MethodPut {
+				b, _ := io.ReadAll(r.Body)
+				if err := json.Unmarshal(b, &sent); err != nil {
+					t.Error(err)
+				}
+				body = string(sent["body"])
+			}
+			_, _ = io.WriteString(w, `{"id":"10","author":{"displayName":"Ana"},"created":"2026-12-01T10:00:00.000+0000","body":`+body+c.extra+`}`)
+		})
+		before, now, err := svc.UpdateComment(context.Background(), "A-1", "10", "new text")
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		if want := "Hello @Ana\nsecond\n- one\n- https://x.test/1\n[media]"; before.Body != want {
+			t.Errorf("%s: before %q", name, before.Body)
+		}
+		if now.Body != "new text" || now.ID != "10" || string(sent["visibility"]) != c.wantVisibility {
+			t.Errorf("%s: %+v, visibility %s", name, now, sent["visibility"])
+		}
+	}
+}
+
+func TestUpdateCommentErrors(t *testing.T) {
+	var methods []string
+	status := http.StatusNotFound
+	svc := newJira(t, func(w http.ResponseWriter, r *http.Request) {
+		methods = append(methods, r.Method)
+		if r.Method == http.MethodGet && status != http.StatusNotFound {
+			_, _ = io.WriteString(w, `{"id":"10","body":`+richBody+`}`)
+			return
+		}
+		w.WriteHeader(status)
+		_, _ = io.WriteString(w, `{"errorMessages":["You cannot edit it."]}`)
+	})
+	if _, _, err := svc.UpdateComment(context.Background(), "A-1", "10", "x"); !errors.Is(err, jira.ErrNotFound) || len(methods) != 1 {
+		t.Errorf("%v %v", methods, err)
+	}
+	status = http.StatusBadRequest
+	if _, _, err := svc.UpdateComment(context.Background(), "A-1", "10", "x"); err == nil || !strings.Contains(err.Error(), "You cannot edit it.") {
+		t.Errorf("%v", err)
+	}
+	methods = nil
+	for _, c := range [][2]string{{"", "x"}, {"../1", "x"}, {"10", "  "}} {
+		if _, _, err := svc.UpdateComment(context.Background(), "A-1", c[0], c[1]); err == nil {
+			t.Errorf("%q: no error", c)
+		}
+	}
+	if len(methods) != 0 {
+		t.Errorf("%v", methods)
+	}
+}

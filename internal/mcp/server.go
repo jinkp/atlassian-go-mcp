@@ -386,6 +386,18 @@ func NewAtlassianServer(svc jira.Service, agileSvc agile.AgileService, goalsSvc 
 			),
 			ToolAddWorklog(svc, log),
 		)
+
+		s.AddTool(
+			mcp.NewTool(
+				"update_issue_comment",
+				mcp.WithDescription("Replace the whole text of a comment of a Jira issue with plain text: its format, mentions and images are lost. "+
+					"previous_body is the text it had before; show it to the user. Requires ENABLE_WRITE=true."),
+				mcp.WithString("issue_key", mcp.Required(), mcp.Description("Issue key, e.g. PROJ-123")),
+				mcp.WithString("comment_id", mcp.Required(), mcp.Description("ID of the comment, from get_issue_comments")),
+				mcp.WithString("body", mcp.Required(), mcp.Description("The new text of the comment, complete (plain text)")),
+			),
+			ToolUpdateIssueComment(svc, log),
+		)
 	}
 
 	// --- AGILE READ (4 tools) ---
