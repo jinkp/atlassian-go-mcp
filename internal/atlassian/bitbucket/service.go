@@ -145,7 +145,7 @@ func statusError(resp *http.Response) error {
 	}
 	switch resp.StatusCode {
 	case http.StatusUnauthorized, http.StatusForbidden:
-		return ErrUnauthorized
+		return unauthorized(resp)
 	case http.StatusNotFound:
 		return ErrNotFound
 	case http.StatusTooManyRequests:
