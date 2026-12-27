@@ -40,6 +40,7 @@ type Service interface {
 	AddAttachment(ctx context.Context, key string, file *os.File) (*Attachment, error)
 	UpdateComment(ctx context.Context, key, id, body string, loseFormat bool) (before, now *Comment, err error)
 	GetMyself(ctx context.Context) (*Account, error)
+	SearchAssignable(ctx context.Context, issueKey, projectKey, query string, maxResults int) ([]Account, error)
 	GetChangelog(ctx context.Context, key string, maxResults int) (changes []Change, total int, err error)
 }
 

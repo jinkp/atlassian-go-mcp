@@ -3,7 +3,7 @@
 A Go platform that exposes Atlassian Cloud APIs via **three binaries**:
 
 - **`atlassian`** — CLI for humans (50+ commands)
-- **`atlassian-mcp`** — MCP server for AI agents (94 tools — Claude Code, OpenCode, Cursor, etc.)
+- **`atlassian-mcp`** — MCP server for AI agents (95 tools — Claude Code, OpenCode, Cursor, etc.)
 - **`atlassian-api`** — REST API server for dashboards and integrations (71 endpoints)
 
 ---
@@ -42,21 +42,21 @@ atlassian-mcp version --check
 | Binary | Location | Description |
 |--------|----------|-------------|
 | `atlassian.exe` | `~/.mcp/atlassian/` | CLI — 50+ commands |
-| `atlassian-mcp.exe` | `~/.mcp/atlassian/` | MCP server — 94 tools |
+| `atlassian-mcp.exe` | `~/.mcp/atlassian/` | MCP server — 95 tools |
 | `atlassian-api.exe` | `~/.mcp/atlassian/` | REST API — 71 endpoints |
 
 ### Selective module loading (MCP)
 
-By default the MCP server exposes 82 tools: all the modules except `confluence`. Use `--enable` to change it:
+By default the MCP server exposes 83 tools: all the modules except `confluence`. Use `--enable` to change it:
 
 ```powershell
-atlassian-mcp mcp --enable jira              # 19 tools (Jira only)
-atlassian-mcp mcp --enable jira-read         # 11 read-only tools
-atlassian-mcp mcp --enable jira,agile        # 27 tools
+atlassian-mcp mcp --enable jira              # 20 tools (Jira only)
+atlassian-mcp mcp --enable jira-read         # 12 read-only tools
+atlassian-mcp mcp --enable jira,agile        # 28 tools
 atlassian-mcp mcp --enable goals,metrics     # 10 tools
 atlassian-mcp mcp --enable bitbucket         # 31 tools (Bitbucket only)
 atlassian-mcp mcp --enable bitbucket-read    # 18 read-only tools
-atlassian-mcp mcp --enable all               # 94 tools (with Confluence)
+atlassian-mcp mcp --enable all               # 95 tools (with Confluence)
 ```
 
 Available modules: `jira`, `agile`, `goals`, `metrics`, `releases`, `projects`,
@@ -130,6 +130,7 @@ the granular ones.
 | `bb_list_commits`, `bb_get_commit` | `read:repository:bitbucket` |
 | `bb_create_branch` | `read:repository:bitbucket`, `write:repository:bitbucket` |
 | `get_current_user` | `read:jira-user`, or `read:user:jira`, `read:application-role:jira`, `read:group:jira`, `read:avatar:jira` |
+| `search_assignable_users` | `read:jira-user`, or `read:issue:jira`, `read:project:jira`, `read:user:jira`, `read:application-role:jira`, `read:avatar:jira`, `read:group:jira` |
 
 ### Local files
 
@@ -348,7 +349,7 @@ atlassian bitbucket pr open <id>        # open the PR in your browser
 
 ---
 
-## MCP Server — 94 Tools
+## MCP Server — 95 Tools
 
 ```bash
 # Start server
@@ -358,7 +359,7 @@ atlassian bitbucket pr open <id>        # open the PR in your browser
 ENABLE_WRITE=true ./atlassian-mcp mcp
 ```
 
-### Jira Read (11)
+### Jira Read (12)
 | Tool | Args | Description |
 |------|------|-------------|
 | `get_jira_issue` | `issue_key` (req) | Get issue by key |
@@ -372,6 +373,7 @@ ENABLE_WRITE=true ./atlassian-mcp mcp
 | `get_issue_changelog` | `issue_key` (req), `max_results` (opt, default 50, at most 1000) | Last changes of an issue: who, when, field, value before and after. `more_results: true` when there are older ones |
 | `get_issue_attachment` | `issue_key`, or `attachment_id` and `folder` | With `issue_key`, list the attachments. With the other two, download one (at most 100 MB) to an existing folder, given by its whole path; with the three, only if the attachment is of that issue. It never replaces a file |
 | `get_current_user` | — | The user who owns the token: account ID, name, email and time zone |
+| `search_assignable_users` | `issue_key` or `project_key` (one of them); `query` (opt), `max_results` (opt, default 50, at most 1000) | Who can be assigned to an issue, or to a new one of a project |
 
 ### Jira Write (8) — `ENABLE_WRITE=true`
 | Tool | Args | Description |
@@ -686,7 +688,7 @@ atlassian-go-mcp/
 │   │   ├── projects/            # list, get, search, update
 │   │   └── teams/               # list, get, members
 │   ├── mcp/
-│   │   └── main.go              # MCP stdio server (94 tools)
+│   │   └── main.go              # MCP stdio server (95 tools)
 │   └── api/
 │       └── main.go              # REST API server (71 endpoints)
 ├── internal/

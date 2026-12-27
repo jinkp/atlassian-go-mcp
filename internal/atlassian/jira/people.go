@@ -2,7 +2,10 @@ package jira
 
 import (
 	"context"
+	"errors"
 	"net/http"
+	"net/url"
+	"strconv"
 )
 
 // Account is a person of Jira.
@@ -30,4 +33,27 @@ func (s *JiraService) GetMyself(ctx context.Context) (*Account, error) {
 	}
 	a := Account(me)
 	return &a, nil
+}
+
+// SearchAssignable lists who can be assigned to an issue, or to a new issue of a
+// project. query is a part of the name or of the email, or empty.
+func (s *JiraService) SearchAssignable(ctx context.Context, issueKey, projectKey, query string, maxResults int) ([]Account, error) {
+	if (issueKey == "") == (projectKey == "") {
+		return nil, errors.New("jira: give issue_key or project_key, one of them")
+	}
+	params := url.Values{"query": {query}, "maxResults": {strconv.Itoa(maxResults)}}
+	if issueKey != "" {
+		params.Set("issueKey", issueKey)
+	} else {
+		params.Set("project", projectKey)
+	}
+	var found []accountJSON
+	if err := s.call(ctx, http.MethodGet, "/rest/api/3/user/assignable/search?"+params.Encode(), nil, &found); err != nil {
+		return nil, err
+	}
+	out := make([]Account, len(found))
+	for i, a := range found {
+		out[i] = Account(a)
+	}
+	return out, nil
 }
