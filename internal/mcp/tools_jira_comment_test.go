@@ -14,10 +14,12 @@ import (
 type updateCommentSvc struct {
 	jira.Service
 	calls int
+	lose  bool
 }
 
-func (s *updateCommentSvc) UpdateComment(_ context.Context, key, id, body string) (before, now *jira.Comment, err error) {
+func (s *updateCommentSvc) UpdateComment(_ context.Context, key, id, body string, loseFormat bool) (before, now *jira.Comment, err error) {
 	s.calls++
+	s.lose = loseFormat
 	return &jira.Comment{ID: id, Body: "old of " + key}, &jira.Comment{ID: id, Body: body}, nil
 }
 
@@ -39,6 +41,14 @@ func TestUpdateIssueCommentTool(t *testing.T) {
 	if l := log.String(); !strings.Contains(l, "update_issue_comment") || strings.Contains(l, "new text") {
 		t.Errorf("log %s", l)
 	}
+	if svc.lose {
+		t.Error("lose_format must be false by default")
+	}
+	args["lose_format"] = true
+	if _, _ = tool(context.Background(), makeCallToolRequest(args)); !svc.lose {
+		t.Error("lose_format was not used")
+	}
+	delete(args, "lose_format")
 	for k := range args {
 		less := map[string]any{"issue_key": "A-1", "comment_id": "10", "body": "new text"}
 		delete(less, k)

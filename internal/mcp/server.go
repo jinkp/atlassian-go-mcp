@@ -407,11 +407,12 @@ func NewAtlassianServer(svc jira.Service, agileSvc agile.AgileService, goalsSvc 
 		s.AddTool(
 			mcp.NewTool(
 				"update_issue_comment",
-				mcp.WithDescription("Replace the whole text of a comment of a Jira issue with plain text: its format, mentions and images are lost. "+
+				mcp.WithDescription("Replace the whole text of a comment of a Jira issue with plain text. If it has something else, such as a mention, an image, a link or a table, it is refused unless lose_format. "+
 					"previous_body is the text it had before; show it to the user. Requires ENABLE_WRITE=true."),
 				mcp.WithString("issue_key", mcp.Required(), mcp.Description("Issue key, e.g. PROJ-123")),
 				mcp.WithString("comment_id", mcp.Required(), mcp.Description("ID of the comment, from get_issue_comments")),
 				mcp.WithString("body", mcp.Required(), mcp.Description("The new text of the comment, complete (plain text)")),
+				mcp.WithBoolean("lose_format", mcp.Description("true to replace a comment that has format, mentions, images or tables, and lose them (default false). Only if the user agrees")),
 			),
 			ToolUpdateIssueComment(svc, log),
 		)

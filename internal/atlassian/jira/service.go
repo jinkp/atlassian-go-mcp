@@ -38,7 +38,7 @@ type Service interface {
 	ListAttachments(ctx context.Context, key string) ([]Attachment, error)
 	DownloadAttachment(ctx context.Context, id string, folder *os.Root) (a *Attachment, file string, err error)
 	AddAttachment(ctx context.Context, key string, file *os.File) (*Attachment, error)
-	UpdateComment(ctx context.Context, key, id, body string) (before, now *Comment, err error)
+	UpdateComment(ctx context.Context, key, id, body string, loseFormat bool) (before, now *Comment, err error)
 	GetChangelog(ctx context.Context, key string, maxResults int) (changes []Change, total int, err error)
 }
 

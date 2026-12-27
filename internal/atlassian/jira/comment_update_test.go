@@ -40,7 +40,7 @@ func TestUpdateComment(t *testing.T) {
 			}
 			_, _ = io.WriteString(w, `{"id":"10","author":{"displayName":"Ana"},"created":"2026-12-01T10:00:00.000+0000","body":`+body+c.extra+`}`)
 		})
-		before, now, err := svc.UpdateComment(context.Background(), "A-1", "10", "new text")
+		before, now, err := svc.UpdateComment(context.Background(), "A-1", "10", "new text", true)
 		if err != nil {
 			t.Fatalf("%s: %v", name, err)
 		}
@@ -65,20 +65,59 @@ func TestUpdateCommentErrors(t *testing.T) {
 		w.WriteHeader(status)
 		_, _ = io.WriteString(w, `{"errorMessages":["You cannot edit it."]}`)
 	})
-	if _, _, err := svc.UpdateComment(context.Background(), "A-1", "10", "x"); !errors.Is(err, jira.ErrNotFound) || len(methods) != 1 {
+	if _, _, err := svc.UpdateComment(context.Background(), "A-1", "10", "x", true); !errors.Is(err, jira.ErrNotFound) || len(methods) != 1 {
 		t.Errorf("%v %v", methods, err)
 	}
 	status = http.StatusBadRequest
-	if _, _, err := svc.UpdateComment(context.Background(), "A-1", "10", "x"); err == nil || !strings.Contains(err.Error(), "You cannot edit it.") {
+	if _, _, err := svc.UpdateComment(context.Background(), "A-1", "10", "x", true); err == nil || !strings.Contains(err.Error(), "You cannot edit it.") {
 		t.Errorf("%v", err)
 	}
 	methods = nil
 	for _, c := range [][2]string{{"", "x"}, {"../1", "x"}, {"10", "  "}} {
-		if _, _, err := svc.UpdateComment(context.Background(), "A-1", c[0], c[1]); err == nil {
+		if _, _, err := svc.UpdateComment(context.Background(), "A-1", c[0], c[1], true); err == nil {
 			t.Errorf("%q: no error", c)
 		}
 	}
 	if len(methods) != 0 {
 		t.Errorf("%v", methods)
+	}
+}
+
+// What plain text cannot keep is not lost in silence.
+func TestUpdateCommentRefusesToLoseFormat(t *testing.T) {
+	text := `{"type":"text","text":"x"}`
+	paragraph := func(content string) string { return `{"type":"paragraph","content":[` + content + `]}` }
+	for body, want := range map[string]string{
+		paragraph(text+`,{"type":"hardBreak"},`+text) + "," + paragraph(text):                                                    "",
+		paragraph(`{"type":"mention","attrs":{"text":"@Ana"}}`):                                                                  "mention",
+		`{"type":"mediaSingle","content":[{"type":"media","attrs":{"id":"9"}}]}`:                                                 "media",
+		`{"type":"table","content":[{"type":"tableRow","content":[{"type":"tableCell","content":[` + paragraph(text) + `]}]}]}`:  "table",
+		paragraph(`{"type":"text","text":"here","marks":[{"type":"link","attrs":{"href":"https://x.test"}},{"type":"strong"}]}`): "link, strong",
+		`{"type":"bulletList","content":[{"type":"listItem","content":[` + paragraph(text) + `]}]}`:                              "bulletList",
+	} {
+		puts := 0
+		svc := newJira(t, func(w http.ResponseWriter, r *http.Request) {
+			if r.Method == http.MethodPut {
+				puts++
+			}
+			_, _ = io.WriteString(w, `{"id":"10","body":{"type":"doc","version":1,"content":[`+body+`]}}`)
+		})
+		_, _, err := svc.UpdateComment(context.Background(), "A-1", "10", "new", false)
+		if want == "" {
+			if err != nil || puts != 1 {
+				t.Errorf("plain text: %d writes, %v", puts, err)
+			}
+			continue
+		}
+		if err == nil || !strings.Contains(err.Error(), want) || !strings.Contains(err.Error(), "lose_format") || puts != 0 {
+			t.Errorf("%s: %d writes, %v", want, puts, err)
+		}
+		before, _, err := svc.UpdateComment(context.Background(), "A-1", "10", "new", true)
+		if err != nil || puts != 1 {
+			t.Errorf("%s: %d writes, %v", want, puts, err)
+		}
+		if want == "link, strong" && before.Body != "here (https://x.test)" {
+			t.Errorf("before %q", before.Body)
+		}
 	}
 }

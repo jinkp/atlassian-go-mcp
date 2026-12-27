@@ -376,7 +376,7 @@ ENABLE_WRITE=true ./atlassian-mcp mcp
 | `add_comment_to_issue` | `issue_key`, `body` (req) | Add a comment |
 | `link_issues` | `link_type`, `inward_issue`, `outward_issue` (req) | Link two issues |
 | `add_worklog` | `issue_key`, `time_spent` (req); `comment`, `started` (opt) | Log time spent |
-| `update_issue_comment` | `issue_key`, `comment_id`, `body` (req) | Replace the whole text of a comment with plain text; `previous_body` is the text it had. Who can see it does not change |
+| `update_issue_comment` | `issue_key`, `comment_id`, `body` (req); `lose_format` (opt, default false) | Replace the whole text of a comment with plain text. If it has format, mentions, images or tables, it is refused unless `lose_format: true`; `previous_body` is the text it had. Who can see it does not change |
 | `add_issue_attachment` | `issue_key`, `path` (req, the whole path of one file, at most 100 MB) | Attach a file to an issue |
 
 ### Agile Read (4)

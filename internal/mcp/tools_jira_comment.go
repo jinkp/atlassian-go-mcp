@@ -30,7 +30,7 @@ func ToolUpdateIssueComment(svc jira.Service, log audit.Logger) server.ToolHandl
 			return mcp.NewToolResultError(fmt.Sprintf("body is required: %v", err)), nil
 		}
 
-		before, now, svcErr := svc.UpdateComment(ctx, key, id, body)
+		before, now, svcErr := svc.UpdateComment(ctx, key, id, body, mcp.ParseBoolean(req, "lose_format", false))
 		log.Log(audit.NewEntry("update_issue_comment", "jira",
 			map[string]any{"issue_key": key, "comment_id": id}, svcErr))
 		if svcErr != nil {
