@@ -214,11 +214,13 @@ func (s *BitbucketCloudService) ListPRCommits(ctx context.Context, workspace, re
 
 // ListPRFiles lists changed files (diffstat) in a pull request.
 func (s *BitbucketCloudService) ListPRFiles(ctx context.Context, workspace, repo string, id int) ([]PullRequestDiffstat, error) {
+	ctx = client.AllowReadRedirect(ctx) // documented: 302 to the repository diffstat
 	return paginate[PullRequestDiffstat](ctx, s, fmt.Sprintf("/repositories/%s/%s/pullrequests/%d/diffstat", workspace, repo, id))
 }
 
 // GetPRDiff returns the raw unified diff for a pull request.
 func (s *BitbucketCloudService) GetPRDiff(ctx context.Context, workspace, repo string, id int) (string, error) {
+	ctx = client.AllowReadRedirect(ctx) // documented: 302 to the repository diff
 	return s.getText(ctx, fmt.Sprintf("/repositories/%s/%s/pullrequests/%d/diff", workspace, repo, id))
 }
 
@@ -282,6 +284,7 @@ func (s *BitbucketCloudService) ListPipelines(ctx context.Context, workspace, re
 // Bitbucket /src/{revision}/{path} endpoint semantics.
 func (s *BitbucketCloudService) GetFileContent(ctx context.Context, workspace, repo, revision, filePath string) (string, error) {
 	filePath = strings.TrimPrefix(filePath, "/")
+	ctx = client.AllowReadRedirect(ctx) // documented: 301 to the media host for LFS files
 	return s.getText(ctx, fmt.Sprintf("/repositories/%s/%s/src/%s/%s", workspace, repo, revision, filePath))
 }
 

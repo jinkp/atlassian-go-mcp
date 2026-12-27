@@ -32,6 +32,7 @@ type Config struct {
 
 // Client wraps an http.Client with Atlassian-specific configuration.
 type Client struct {
+	cfg        Config
 	baseURL    string
 	httpClient *http.Client
 	maxRetries int
@@ -57,6 +58,7 @@ func NewClient(cfg Config) (*Client, error) {
 
 	inner := http.DefaultTransport
 	auth := &BasicAuthTransport{
+		BaseURL:   cfg.BaseURL,
 		Email:     cfg.Email,
 		APIToken:  cfg.APIToken,
 		Transport: inner,
@@ -72,20 +74,37 @@ func NewClient(cfg Config) (*Client, error) {
 	}
 
 	return &Client{
+		cfg:     cfg,
 		baseURL: cfg.BaseURL,
 		httpClient: &http.Client{
-			Transport: retry,
-			Timeout:   timeout,
+			Transport:     retry,
+			Timeout:       timeout,
+			CheckRedirect: checkRedirect(cfg.BaseURL),
 		},
 		maxRetries: maxRetries,
 		timeout:    timeout,
 	}, nil
 }
 
-// Do executes an HTTP request using the underlying http.Client.
+// ForBaseURL returns a client with the same credentials and settings for another
+// Atlassian API host. The credentials go to a host only when a client was built
+// for it on purpose.
+func (c *Client) ForBaseURL(baseURL string) (*Client, error) {
+	cfg := c.cfg
+	cfg.BaseURL = baseURL
+	return NewClient(cfg)
+}
+
+// Do executes an HTTP request using the underlying http.Client. A refused
+// redirect is a *RedirectError.
 func (c *Client) Do(req *http.Request) (*http.Response, error) {
 	req.Header.Set("User-Agent", userAgent)
-	return c.httpClient.Do(req)
+	resp, err := c.httpClient.Do(req)
+	var refused *RedirectError
+	if errors.As(err, &refused) {
+		return nil, refused // without the *url.Error, which prints the query string
+	}
+	return resp, err
 }
 
 // BaseURL returns the configured base URL.

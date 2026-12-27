@@ -10,9 +10,12 @@ import (
 )
 
 // BasicAuthTransport is an http.RoundTripper that injects an Authorization: Basic
-// header on every request. It wraps an inner transport (typically http.DefaultTransport).
+// header on the requests to BaseURL. It wraps an inner transport (typically http.DefaultTransport).
+// A request to any other scheme, host or port, or one that a redirect brought
+// back from there, is sent without the header whatever the http.Client follows.
 // The API token is NEVER included in error messages — errors come from the inner transport.
 type BasicAuthTransport struct {
+	BaseURL   string // the header goes only to this scheme, host and port; empty means never
 	Email     string
 	APIToken  string
 	Transport http.RoundTripper // inner; defaults to http.DefaultTransport if nil
@@ -30,9 +33,33 @@ func (t *BasicAuthTransport) RoundTrip(r *http.Request) (*http.Response, error) 
 	req := r.Clone(r.Context())
 	creds := t.Email + ":" + t.APIToken
 	encoded := base64.StdEncoding.EncodeToString([]byte(creds))
-	req.Header.Set("Authorization", "Basic "+encoded)
+	if t.ownRequest(r) {
+		req.Header.Set("Authorization", "Basic "+encoded)
+	} else {
+		req.Header.Del("Authorization")
+	}
 
 	return inner.RoundTrip(req)
+}
+
+// ownRequest reports whether r, and every request whose redirect led to it,
+// goes to BaseURL. net/http links each redirected request to the response that
+// caused it.
+func (t *BasicAuthTransport) ownRequest(r *http.Request) bool {
+	base := parseOrigin(t.BaseURL)
+	if base == "" {
+		return false
+	}
+	for r != nil {
+		if origin(r.URL) != base {
+			return false
+		}
+		if r.Response == nil {
+			return true
+		}
+		r = r.Response.Request
+	}
+	return false
 }
 
 // IdempotencyTransport is an http.RoundTripper that injects an Idempotency-Key header

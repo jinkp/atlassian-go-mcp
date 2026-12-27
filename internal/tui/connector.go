@@ -10,6 +10,7 @@ import (
 	"github.com/jinkp/atlassian-go-mcp/internal/atlassian/client"
 	"github.com/jinkp/atlassian-go-mcp/internal/atlassian/goals"
 	"github.com/jinkp/atlassian-go-mcp/internal/atlassian/jira"
+	"github.com/jinkp/atlassian-go-mcp/internal/atlassian/teams"
 	"github.com/jinkp/atlassian-go-mcp/internal/envstore"
 	"github.com/jinkp/atlassian-go-mcp/internal/mcp/features"
 )
@@ -76,7 +77,13 @@ func runConnectivityTests(creds envstore.Credentials, bbCreds envstore.Bitbucket
 			if creds.OrgID == "" {
 				results = append(results, TestResult{Module: "teams", OK: false, Message: "ATLASSIAN_ORG_ID not set"})
 			} else {
-				results = append(results, pingTeams(ctx, httpClient, creds.OrgID))
+				// Teams has its own host, so it needs its own client.
+				teamsClient, err := httpClient.ForBaseURL(teams.BaseURL)
+				if err != nil {
+					results = append(results, TestResult{Module: "teams", OK: false, Message: err.Error()})
+				} else {
+					results = append(results, pingTeams(ctx, teamsClient, creds.OrgID))
+				}
 			}
 		}
 

@@ -24,6 +24,7 @@ func TestBasicAuthTransport_InjectsAuthHeader(t *testing.T) {
 	defer srv.Close()
 
 	transport := &client.BasicAuthTransport{
+		BaseURL:   srv.URL,
 		Email:     "user@example.com",
 		APIToken:  "my-secret-token",
 		Transport: http.DefaultTransport,
@@ -52,6 +53,7 @@ func TestBasicAuthTransport_DifferentCredentials(t *testing.T) {
 	defer srv.Close()
 
 	transport := &client.BasicAuthTransport{
+		BaseURL:   srv.URL,
 		Email:     "admin@corp.com",
 		APIToken:  "another-token-xyz",
 		Transport: http.DefaultTransport,

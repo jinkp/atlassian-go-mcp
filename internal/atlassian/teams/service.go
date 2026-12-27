@@ -14,9 +14,9 @@ import (
 )
 
 const (
-	// teamsBaseURL is the Atlassian Teams Public REST API base URL.
+	// BaseURL is the Atlassian Teams Public REST API base URL.
 	// This is ALWAYS https://api.atlassian.com — NOT the tenant baseURL (e.g. {org}.atlassian.net).
-	teamsBaseURL      = "https://api.atlassian.com"
+	BaseURL           = "https://api.atlassian.com"
 	defaultMaxResults = 50
 )
 
@@ -35,13 +35,20 @@ type TeamsRestService struct {
 
 // NewService constructs a TeamsRestService. orgID is the Atlassian organization UUID.
 // The base URL is always https://api.atlassian.com (hardcoded — NOT from env ATLASSIAN_BASE_URL).
+// A *client.Client built for the tenant site is replaced by one for this host with
+// the same credentials: a client sends them to its own base URL only.
 func NewService(doer client.HTTPDoer, orgID string) TeamsService {
+	if c, ok := doer.(*client.Client); ok {
+		if own, err := c.ForBaseURL(BaseURL); err == nil { // fails only for an empty URL
+			doer = own
+		}
+	}
 	return &TeamsRestService{doer: doer, orgID: orgID}
 }
 
 // orgBase returns the org-scoped base path for Teams API calls.
 func (s *TeamsRestService) orgBase() string {
-	return teamsBaseURL + "/public/teams/v1/org/" + s.orgID
+	return BaseURL + "/public/teams/v1/org/" + s.orgID
 }
 
 // toTeam converts a wire teamAPIItem to a domain Team.
