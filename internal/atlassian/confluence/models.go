@@ -9,6 +9,7 @@ import (
 	"errors"
 	"html/template"
 	"net/url"
+	"os"
 	"time"
 )
 
@@ -146,7 +147,7 @@ type CreateInlineCommentRequest struct {
 
 // Service defines all Confluence operations available across MCP, CLI, and REST surfaces.
 type Service interface {
-	// Read (7)
+	// Read
 	GetPage(ctx context.Context, pageID string, bodyFormat string) (*Page, error)
 	GetPagesInSpace(ctx context.Context, spaceID string, limit int, cursor string) (*PageList, error)
 	GetSpaces(ctx context.Context, limit int, cursor string, keys []string, spaceType string) (*SpaceList, error)
@@ -154,12 +155,16 @@ type Service interface {
 	GetFooterComments(ctx context.Context, pageID string, limit int, cursor string) (*CommentList, error)
 	GetInlineComments(ctx context.Context, pageID string, limit int, cursor string) (*CommentList, error)
 	GetCommentChildren(ctx context.Context, commentID string, limit int, cursor string) (*CommentList, error)
-	// Write (4)
+	// Write
 	CreatePage(ctx context.Context, req CreatePageRequest) (*Page, error)
 	UpdatePage(ctx context.Context, req UpdatePageRequest) (*Page, error)
 	CreateFooterComment(ctx context.Context, req CreateCommentRequest) (*Comment, error)
 	CreateInlineComment(ctx context.Context, req CreateInlineCommentRequest) (*Comment, error)
-	// Search (1)
+	// Attachments
+	ListAttachments(ctx context.Context, pageID string, limit int, cursor string) (*AttachmentList, error)
+	DownloadAttachment(ctx context.Context, id, pageID string, folder *os.Root) (*Attachment, string, error)
+	AddAttachment(ctx context.Context, pageID string, f *os.File, newVersion bool) (*Attachment, error)
+	// Search
 	SearchContent(ctx context.Context, cql string, limit int) ([]SearchResult, error)
 }
 

@@ -16,7 +16,6 @@ import (
 	atlcliprojects "github.com/jinkp/atlassian-go-mcp/cmd/atlassian/projects"
 	atlclireleases "github.com/jinkp/atlassian-go-mcp/cmd/atlassian/releases"
 	atlcliteams "github.com/jinkp/atlassian-go-mcp/cmd/atlassian/teams"
-	"github.com/jinkp/atlassian-go-mcp/internal/audit"
 	agilesvc "github.com/jinkp/atlassian-go-mcp/internal/atlassian/agile"
 	bitbucketsvc "github.com/jinkp/atlassian-go-mcp/internal/atlassian/bitbucket"
 	atlclient "github.com/jinkp/atlassian-go-mcp/internal/atlassian/client"
@@ -26,6 +25,7 @@ import (
 	projectssvc "github.com/jinkp/atlassian-go-mcp/internal/atlassian/projects"
 	releasessvc "github.com/jinkp/atlassian-go-mcp/internal/atlassian/releases"
 	teamssvc "github.com/jinkp/atlassian-go-mcp/internal/atlassian/teams"
+	"github.com/jinkp/atlassian-go-mcp/internal/audit"
 	"github.com/jinkp/atlassian-go-mcp/internal/envstore"
 	"github.com/spf13/cobra"
 )
@@ -70,12 +70,12 @@ func buildRootCmd() *cobra.Command {
 	}
 
 	var (
-		svc          jirasvc.Service
-		agileSvc     agilesvc.AgileService
-		goalsSvc     goalssvc.GoalsService
-		releasesSvc  releasessvc.ReleasesService
-		projectsSvc  projectssvc.ProjectsService
-		teamsSvc     teamssvc.TeamsService
+		svc           jirasvc.Service
+		agileSvc      agilesvc.AgileService
+		goalsSvc      goalssvc.GoalsService
+		releasesSvc   releasessvc.ReleasesService
+		projectsSvc   projectssvc.ProjectsService
+		teamsSvc      teamssvc.TeamsService
 		confluenceSvc confluencesvc.Service
 	)
 
@@ -398,7 +398,7 @@ func (n *nilTeamsService) GetTeamMembers(_ context.Context, _ string, _ int) ([]
 // --- nilConfluenceService: no-op Confluence service for --help without credentials ---
 // Never reached because PersistentPreRunE exits(1) first.
 
-type nilConfluenceService struct{}
+type nilConfluenceService struct{ confluencesvc.Service }
 
 func (n *nilConfluenceService) GetPage(_ context.Context, _ string, _ string) (*confluencesvc.Page, error) {
 	return nil, fmt.Errorf("service not initialized: missing env vars")

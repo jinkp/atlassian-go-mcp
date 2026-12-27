@@ -197,9 +197,9 @@ func TestEnabledToolCount(t *testing.T) {
 		{"F3.15 bitbucket → 31", "bitbucket", 31},
 		{"F3.16 bitbucket-read → 18", "bitbucket-read", 18},
 		{"F3.17 bitbucket-write → 13", "bitbucket-write", 13},
-		{"F3.18 confluence → 12", "confluence", 12},
-		{"F3.19 confluence-read → 8", "confluence-read", 8},
-		{"F3.20 confluence-write → 4", "confluence-write", 4},
+		{"F3.18 confluence → 14", "confluence", 14},
+		{"F3.19 confluence-read → 9", "confluence-read", 9},
+		{"F3.20 confluence-write → 5", "confluence-write", 5},
 		{"F3.13 unknown → 0", "unknown", 0},
 		{"F3.14 jira,agile → 28", "jira,agile", 28},
 	}
@@ -301,8 +301,8 @@ func TestDiagnostics(t *testing.T) {
 // TestTotalToolCount validates the exported total.
 func TestTotalToolCount(t *testing.T) {
 	got := TotalToolCount()
-	if got != 95 {
-		t.Errorf("TotalToolCount(): got %d, want 95", got)
+	if got != 97 {
+		t.Errorf("TotalToolCount(): got %d, want 97", got)
 	}
 }
 
@@ -358,8 +358,8 @@ func TestDefaultProfile(t *testing.T) {
 				t.Errorf("DefaultProfile: module %q write should be enabled", mod)
 			}
 		}
-		// tool count = all but the 12 of confluence
-		if got, want := fs.EnabledToolCount(), TotalToolCount()-12; got != want {
+		// tool count = all but the 14 of confluence
+		if got, want := fs.EnabledToolCount(), TotalToolCount()-14; got != want {
 			t.Errorf("DefaultProfile.EnabledToolCount(): got %d, want %d", got, want)
 		}
 	})
@@ -372,8 +372,8 @@ func TestDefaultProfile(t *testing.T) {
 		if !fs.IsEnabled(ModuleConfluence, true) {
 			t.Error("Parse('confluence'): write should be enabled")
 		}
-		if got := fs.EnabledToolCount(); got != 12 {
-			t.Errorf("Parse('confluence').EnabledToolCount(): got %d, want 12", got)
+		if got := fs.EnabledToolCount(); got != 14 {
+			t.Errorf("Parse('confluence').EnabledToolCount(): got %d, want 14", got)
 		}
 	})
 

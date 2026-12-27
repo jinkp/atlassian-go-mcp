@@ -3,7 +3,7 @@
 A Go platform that exposes Atlassian Cloud APIs via **three binaries**:
 
 - **`atlassian`** — CLI for humans (50+ commands)
-- **`atlassian-mcp`** — MCP server for AI agents (95 tools — Claude Code, OpenCode, Cursor, etc.)
+- **`atlassian-mcp`** — MCP server for AI agents (97 tools — Claude Code, OpenCode, Cursor, etc.)
 - **`atlassian-api`** — REST API server for dashboards and integrations (71 endpoints)
 
 ---
@@ -42,7 +42,7 @@ atlassian-mcp version --check
 | Binary | Location | Description |
 |--------|----------|-------------|
 | `atlassian.exe` | `~/.mcp/atlassian/` | CLI — 50+ commands |
-| `atlassian-mcp.exe` | `~/.mcp/atlassian/` | MCP server — 95 tools |
+| `atlassian-mcp.exe` | `~/.mcp/atlassian/` | MCP server — 97 tools |
 | `atlassian-api.exe` | `~/.mcp/atlassian/` | REST API — 71 endpoints |
 
 ### Selective module loading (MCP)
@@ -56,7 +56,7 @@ atlassian-mcp mcp --enable jira,agile        # 28 tools
 atlassian-mcp mcp --enable goals,metrics     # 10 tools
 atlassian-mcp mcp --enable bitbucket         # 31 tools (Bitbucket only)
 atlassian-mcp mcp --enable bitbucket-read    # 18 read-only tools
-atlassian-mcp mcp --enable all               # 95 tools (with Confluence)
+atlassian-mcp mcp --enable all               # 97 tools (with Confluence)
 ```
 
 Available modules: `jira`, `agile`, `goals`, `metrics`, `releases`, `projects`,
@@ -107,15 +107,15 @@ go test ./...
 | `BITBUCKET_API_TOKEN` | For Bitbucket | API token from id.atlassian.com |
 | `BITBUCKET_WORKSPACE` | No | Default workspace slug (overridable per call) |
 | `BITBUCKET_REPO` | No | Default repository slug (overridable per call) |
-| `ATLASSIAN_UPLOAD_DIRS` | No | More folders for `add_issue_attachment` and `get_issue_attachment` (see [Local files](#local-files)) |
+| `ATLASSIAN_UPLOAD_DIRS` | No | More folders for the tools that send or download files (see [Local files](#local-files)) |
 | `ENABLE_WRITE=true` | No | Enables write tools in MCP server (default: disabled) |
 
 ### Token scopes
 
 An API token with scopes needs these for the tools below. A write scope does not
 include the read one: add both. When the API names the missing scope, the error
-of the tool shows it. For Jira, use the classic scope, which comes first, or all
-the granular ones.
+of the tool shows it. For Jira and Confluence, use the classic scope, which comes
+first, or all the granular ones.
 
 | Tool | Scopes |
 |------|--------|
@@ -131,11 +131,14 @@ the granular ones.
 | `bb_create_branch` | `read:repository:bitbucket`, `write:repository:bitbucket` |
 | `get_current_user` | `read:jira-user`, or `read:user:jira`, `read:application-role:jira`, `read:group:jira`, `read:avatar:jira` |
 | `search_assignable_users` | `read:jira-user`, or `read:issue:jira`, `read:project:jira`, `read:user:jira`, `read:application-role:jira`, `read:avatar:jira`, `read:group:jira` |
+| `get_page_attachments` | `read:attachment:confluence`; to download, `readonly:content.attachment:confluence` or the same one |
+| `add_page_attachment` | `write:confluence-file`, or `write:attachment:confluence`, `read:content-details:confluence` |
 
 ### Local files
 
-`add_issue_attachment` sends only files below the folder where the MCP server was
-started, and `get_issue_attachment` downloads only to that folder or one below it.
+`add_issue_attachment` and `add_page_attachment` send only files below the folder
+where the MCP server was started, and `get_issue_attachment` and
+`get_page_attachments` download only to that folder or one below it.
 Links are followed first: one that goes out of the folder does not count.
 
 - More folders: `ATLASSIAN_UPLOAD_DIRS`, whole paths separated as in `PATH` (`;` in
@@ -349,7 +352,7 @@ atlassian bitbucket pr open <id>        # open the PR in your browser
 
 ---
 
-## MCP Server — 95 Tools
+## MCP Server — 97 Tools
 
 ```bash
 # Start server
@@ -489,7 +492,7 @@ ENABLE_WRITE=true ./atlassian-mcp mcp
 | `bb_update_pr_comment` | `pr_id`, `comment_id`, `message` (req) | Replace the whole text of a comment of a pull request; `previous_message` is the text that it had |
 | `bb_create_branch` | `name`, `from` (req, a hash or a branch) | Create a branch |
 
-### Confluence Read (8) — only with `--enable all` or `--enable ...,confluence`
+### Confluence Read (9) — only with `--enable all` or `--enable ...,confluence`
 | Tool | Args | Description |
 |------|------|-------------|
 | `get_confluence_page` | `page_id` (req); `body_format` (opt) | Get page by ID |
@@ -500,14 +503,16 @@ ENABLE_WRITE=true ./atlassian-mcp mcp
 | `get_page_inline_comments` | `page_id` (req); `limit`, `cursor` (opt) | List inline comments |
 | `get_comment_children` | `comment_id` (req); `limit`, `cursor` (opt) | List replies to a comment |
 | `search_confluence` | `cql` (req); `limit` (opt) | Search with CQL |
+| `get_page_attachments` | `page_id`, or `attachment_id` and `folder`; `limit` (opt, default 50, at most 250), `cursor` (opt) | With `page_id`, list the attachments. With the other two, download one (at most 100 MB) to an existing folder, given by its whole path; with the three, only if the attachment is of that page. It never replaces a file |
 
-### Confluence Write (4) — `ENABLE_WRITE=true`
+### Confluence Write (5) — `ENABLE_WRITE=true`
 | Tool | Args | Description |
 |------|------|-------------|
 | `create_confluence_page` | `space_id`, `title`, `body` (req); `parent_id`, `status` (opt) | Create page |
 | `update_confluence_page` | `page_id`, `title`, `body` (req); `version_number`, `status` (opt) | Update page |
 | `create_footer_comment` | `page_id`, `body` (req); `parent_comment_id` (opt) | Comment on a page |
 | `create_inline_comment` | `page_id`, `body`, `text_selection` (req); `text_selection_match_count`, `text_selection_match_index` (opt) | Comment on selected text |
+| `add_page_attachment` | `page_id`, `path` (req, the whole path of one file, at most 100 MB); `new_version` (opt) | Attach a file to a page. If the page has one with that name, it is refused, or gets a new version with `new_version` |
 
 ---
 
@@ -688,7 +693,7 @@ atlassian-go-mcp/
 │   │   ├── projects/            # list, get, search, update
 │   │   └── teams/               # list, get, members
 │   ├── mcp/
-│   │   └── main.go              # MCP stdio server (95 tools)
+│   │   └── main.go              # MCP stdio server (97 tools)
 │   └── api/
 │       └── main.go              # REST API server (71 endpoints)
 ├── internal/

@@ -17,6 +17,7 @@ import (
 // mockConfluenceService implements confluence.Service for testing.
 // All func fields default to nil; nil-safe defaults return zero values.
 type mockConfluenceService struct {
+	confluence.Service
 	getPageFunc             func(ctx context.Context, pageID string, bodyFormat string) (*confluence.Page, error)
 	getPagesInSpaceFunc     func(ctx context.Context, spaceID string, limit int, cursor string) (*confluence.PageList, error)
 	getSpacesFunc           func(ctx context.Context, limit int, cursor string, keys []string, spaceType string) (*confluence.SpaceList, error)

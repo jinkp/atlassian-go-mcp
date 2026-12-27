@@ -433,7 +433,7 @@ func (m *mockServerBitbucketService) RunPipeline(_ context.Context, _, _, _ stri
 }
 
 // mockServerConfluenceService is a minimal confluence.Service for server construction tests.
-type mockServerConfluenceService struct{}
+type mockServerConfluenceService struct{ confluence.Service }
 
 func (m *mockServerConfluenceService) GetPage(_ context.Context, _ string, _ string) (*confluence.Page, error) {
 	return &confluence.Page{}, nil

@@ -15,6 +15,7 @@ import (
 // --- Mock service ---
 
 type mockConfluenceService struct {
+	confluencesvc.Service
 	getPageFunc             func(ctx context.Context, pageID, bodyFormat string) (*confluencesvc.Page, error)
 	getPagesInSpaceFunc     func(ctx context.Context, spaceID string, limit int, cursor string) (*confluencesvc.PageList, error)
 	getSpacesFunc           func(ctx context.Context, limit int, cursor string, keys []string, spaceType string) (*confluencesvc.SpaceList, error)
