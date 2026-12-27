@@ -167,6 +167,9 @@ type Service interface {
 	// Labels
 	GetLabels(ctx context.Context, pageID string, limit int, cursor string) (*LabelList, error)
 	AddLabels(ctx context.Context, pageID string, names []string) ([]string, error)
+	// Versions
+	GetVersions(ctx context.Context, pageID string, limit int, cursor string) (*VersionList, error)
+	CompareVersions(ctx context.Context, pageID string, from, to int) (*Comparison, error)
 	// Search
 	SearchContent(ctx context.Context, cql string, limit int) ([]SearchResult, error)
 }

@@ -1537,6 +1537,7 @@ func NewAtlassianServer(svc jira.Service, agileSvc agile.AgileService, goalsSvc 
 			ToolSearchConfluence(confluenceSvc),
 		)
 		addConfluenceAttachmentTools(s, confluenceSvc, files)
+		addConfluenceVersionTools(s, confluenceSvc)
 		addConfluenceLabelTools(s, confluenceSvc)
 	}
 
