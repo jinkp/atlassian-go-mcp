@@ -28,7 +28,7 @@ func (s *JiraService) call(ctx context.Context, method, path string, in, out any
 	if err != nil {
 		return fmt.Errorf("jira: building request: %w", err)
 	}
-	if in != nil {
+	if in != nil || method == http.MethodPost {
 		req.Header.Set("Content-Type", "application/json")
 	}
 	return s.send(req, out)

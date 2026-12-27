@@ -57,3 +57,22 @@ func (s *JiraService) SearchAssignable(ctx context.Context, issueKey, projectKey
 	}
 	return out, nil
 }
+
+// WatchIssue makes the owner of the token follow an issue.
+func (s *JiraService) WatchIssue(ctx context.Context, key string) error {
+	// documented: without a user in the body, it is the one that calls
+	return s.call(ctx, http.MethodPost, watchersPath(key), nil, nil)
+}
+
+// UnwatchIssue makes them stop following it.
+func (s *JiraService) UnwatchIssue(ctx context.Context, key string) error {
+	me, err := s.GetMyself(ctx)
+	if err != nil {
+		return err
+	}
+	return s.call(ctx, http.MethodDelete, watchersPath(key)+"?accountId="+url.QueryEscape(me.AccountID), nil, nil)
+}
+
+func watchersPath(key string) string {
+	return "/rest/api/3/issue/" + url.PathEscape(key) + "/watchers"
+}

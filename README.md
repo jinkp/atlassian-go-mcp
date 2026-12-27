@@ -3,7 +3,7 @@
 A Go platform that exposes Atlassian Cloud APIs via **three binaries**:
 
 - **`atlassian`** — CLI for humans (50+ commands)
-- **`atlassian-mcp`** — MCP server for AI agents (101 tools — Claude Code, OpenCode, Cursor, etc.)
+- **`atlassian-mcp`** — MCP server for AI agents (102 tools — Claude Code, OpenCode, Cursor, etc.)
 - **`atlassian-api`** — REST API server for dashboards and integrations (71 endpoints)
 
 ---
@@ -42,21 +42,21 @@ atlassian-mcp version --check
 | Binary | Location | Description |
 |--------|----------|-------------|
 | `atlassian.exe` | `~/.mcp/atlassian/` | CLI — 50+ commands |
-| `atlassian-mcp.exe` | `~/.mcp/atlassian/` | MCP server — 101 tools |
+| `atlassian-mcp.exe` | `~/.mcp/atlassian/` | MCP server — 102 tools |
 | `atlassian-api.exe` | `~/.mcp/atlassian/` | REST API — 71 endpoints |
 
 ### Selective module loading (MCP)
 
-By default the MCP server exposes 87 tools: all the modules except `confluence`. Use `--enable` to change it:
+By default the MCP server exposes 88 tools: all the modules except `confluence`. Use `--enable` to change it:
 
 ```powershell
-atlassian-mcp mcp --enable jira              # 24 tools (Jira only)
+atlassian-mcp mcp --enable jira              # 25 tools (Jira only)
 atlassian-mcp mcp --enable jira-read         # 16 read-only tools
-atlassian-mcp mcp --enable jira,agile        # 32 tools
+atlassian-mcp mcp --enable jira,agile        # 33 tools
 atlassian-mcp mcp --enable goals,metrics     # 10 tools
 atlassian-mcp mcp --enable bitbucket         # 31 tools (Bitbucket only)
 atlassian-mcp mcp --enable bitbucket-read    # 18 read-only tools
-atlassian-mcp mcp --enable all               # 101 tools (with Confluence)
+atlassian-mcp mcp --enable all               # 102 tools (with Confluence)
 ```
 
 Available modules: `jira`, `agile`, `goals`, `metrics`, `releases`, `projects`,
@@ -137,6 +137,7 @@ first, or all the granular ones.
 | `get_project_components` | `read:jira-work`, or `read:project:jira`, `read:project.component:jira`, `read:user:jira`, `read:application-role:jira`, `read:avatar:jira`, `read:group:jira` |
 | `get_jira_statuses` | `read:jira-work`, or `read:status:jira`; with a project, also `read:issue-status:jira`, `read:issue-type:jira` |
 | `search_filters` | `read:jira-work`, or `read:filter:jira`, `read:jql:jira`, `read:project:jira`, `read:project-role:jira`, `read:user:jira`, `read:group:jira`, `read:application-role:jira`, `read:avatar:jira`, `read:issue-type-hierarchy:jira` |
+| `watch_issue` | `write:jira-work`, or `write:issue.watcher:jira`; with `stop`, also the ones of `get_current_user` |
 
 ### Local files
 
@@ -356,7 +357,7 @@ atlassian bitbucket pr open <id>        # open the PR in your browser
 
 ---
 
-## MCP Server — 101 Tools
+## MCP Server — 102 Tools
 
 ```bash
 # Start server
@@ -386,7 +387,7 @@ ENABLE_WRITE=true ./atlassian-mcp mcp
 | `get_jira_statuses` | `project_key` (opt) | The statuses of a project for each issue type, or the ones of all the active workflows |
 | `search_filters` | `name`, `mine`, `max_results` (opt, default 50, at most 100) | The saved filters, with their JQL; with `mine`, only your own and your favourites |
 
-### Jira Write (8) — `ENABLE_WRITE=true`
+### Jira Write (9) — `ENABLE_WRITE=true`
 | Tool | Args | Description |
 |------|------|-------------|
 | `create_jira_issue` | `project_key`, `issue_type`, `summary` (req); `description`, `assignee_id`, `priority`, `labels` (opt) | Create issue |
@@ -397,6 +398,7 @@ ENABLE_WRITE=true ./atlassian-mcp mcp
 | `add_worklog` | `issue_key`, `time_spent` (req); `comment`, `started` (opt) | Log time spent |
 | `update_issue_comment` | `issue_key`, `comment_id`, `body` (req); `lose_format` (opt, default false) | Replace the whole text of a comment with plain text. If it has format, mentions, images or tables, it is refused unless `lose_format: true`; `previous_body` is the text it had. Who can see it does not change |
 | `add_issue_attachment` | `issue_key`, `path` (req, the whole path of one file, at most 100 MB) | Attach a file to an issue |
+| `watch_issue` | `issue_key` (req); `stop` (opt) | Follow an issue, or stop following it, as the owner of the token |
 
 ### Agile Read (4)
 | Tool | Args | Description |
@@ -701,7 +703,7 @@ atlassian-go-mcp/
 │   │   ├── projects/            # list, get, search, update
 │   │   └── teams/               # list, get, members
 │   ├── mcp/
-│   │   └── main.go              # MCP stdio server (101 tools)
+│   │   └── main.go              # MCP stdio server (102 tools)
 │   └── api/
 │       └── main.go              # REST API server (71 endpoints)
 ├── internal/

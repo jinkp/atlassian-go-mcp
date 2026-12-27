@@ -405,6 +405,7 @@ func NewAtlassianServer(svc jira.Service, agileSvc agile.AgileService, goalsSvc 
 			),
 			ToolAddWorklog(svc, log),
 		)
+		addJiraWriteTools(s, svc, log)
 
 		s.AddTool(
 			mcp.NewTool(
