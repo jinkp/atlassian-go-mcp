@@ -74,7 +74,7 @@ func (s *JiraService) GetIssue(ctx context.Context, key string) (*Issue, error) 
 	case http.StatusNotFound:
 		return nil, ErrNotFound
 	case http.StatusUnauthorized, http.StatusForbidden:
-		return nil, ErrUnauthorized
+		return nil, unauthorized(resp)
 	case http.StatusTooManyRequests:
 		return nil, ErrRateLimit
 	default:
@@ -141,7 +141,7 @@ func (s *JiraService) CreateIssue(ctx context.Context, req CreateIssueRequest) (
 		respBody, _ := io.ReadAll(resp.Body)
 		return nil, fmt.Errorf("jira: create issue 400: %s", string(respBody))
 	case http.StatusUnauthorized, http.StatusForbidden:
-		return nil, ErrUnauthorized
+		return nil, unauthorized(resp)
 	case http.StatusConflict:
 		return nil, ErrConflict
 	case http.StatusTooManyRequests:
@@ -206,7 +206,7 @@ func (s *JiraService) UpdateIssue(ctx context.Context, key string, req UpdateIss
 		respBody, _ := io.ReadAll(resp.Body)
 		return fmt.Errorf("jira: update issue 400: %s", string(respBody))
 	case http.StatusUnauthorized, http.StatusForbidden:
-		return ErrUnauthorized
+		return unauthorized(resp)
 	case http.StatusNotFound:
 		return ErrNotFound
 	case http.StatusTooManyRequests:
@@ -238,7 +238,7 @@ func (s *JiraService) GetTransitions(ctx context.Context, key string) ([]Transit
 	case http.StatusOK:
 		// success — fall through to decode
 	case http.StatusUnauthorized, http.StatusForbidden:
-		return nil, ErrUnauthorized
+		return nil, unauthorized(resp)
 	case http.StatusNotFound:
 		return nil, ErrNotFound
 	case http.StatusTooManyRequests:
@@ -296,7 +296,7 @@ func (s *JiraService) TransitionIssue(ctx context.Context, key string, transitio
 		respBody, _ := io.ReadAll(resp.Body)
 		return fmt.Errorf("jira: transition issue 400: %s", string(respBody))
 	case http.StatusUnauthorized, http.StatusForbidden:
-		return ErrUnauthorized
+		return unauthorized(resp)
 	case http.StatusNotFound:
 		return ErrNotFound
 	case http.StatusTooManyRequests:
@@ -340,7 +340,7 @@ func (s *JiraService) LookupAccountID(ctx context.Context, query string, maxResu
 	case http.StatusOK:
 		// success — fall through to decode
 	case http.StatusUnauthorized, http.StatusForbidden:
-		return nil, ErrUnauthorized
+		return nil, unauthorized(resp)
 	case http.StatusTooManyRequests:
 		return nil, ErrRateLimit
 	default:
@@ -393,7 +393,7 @@ func (s *JiraService) AddComment(ctx context.Context, key string, body string) (
 	case http.StatusNotFound:
 		return nil, ErrNotFound
 	case http.StatusUnauthorized, http.StatusForbidden:
-		return nil, ErrUnauthorized
+		return nil, unauthorized(resp)
 	case http.StatusTooManyRequests:
 		return nil, ErrRateLimit
 	case http.StatusBadRequest:
@@ -444,7 +444,7 @@ func (s *JiraService) GetComments(ctx context.Context, key string, maxResults in
 	case http.StatusNotFound:
 		return nil, ErrNotFound
 	case http.StatusUnauthorized, http.StatusForbidden:
-		return nil, ErrUnauthorized
+		return nil, unauthorized(resp)
 	case http.StatusTooManyRequests:
 		return nil, ErrRateLimit
 	default:
@@ -498,7 +498,7 @@ func (s *JiraService) LinkIssues(ctx context.Context, inward, outward, linkTypeN
 	case http.StatusNotFound:
 		return ErrNotFound
 	case http.StatusUnauthorized, http.StatusForbidden:
-		return ErrUnauthorized
+		return unauthorized(resp)
 	case http.StatusTooManyRequests:
 		return ErrRateLimit
 	case http.StatusBadRequest:
@@ -531,7 +531,7 @@ func (s *JiraService) GetIssueLinkTypes(ctx context.Context) ([]IssueLinkType, e
 	case http.StatusOK:
 		// success — fall through to decode
 	case http.StatusUnauthorized, http.StatusForbidden:
-		return nil, ErrUnauthorized
+		return nil, unauthorized(resp)
 	case http.StatusTooManyRequests:
 		return nil, ErrRateLimit
 	default:
@@ -592,7 +592,7 @@ func (s *JiraService) AddWorklog(ctx context.Context, key string, req AddWorklog
 	case http.StatusNotFound:
 		return nil, ErrNotFound
 	case http.StatusUnauthorized, http.StatusForbidden:
-		return nil, ErrUnauthorized
+		return nil, unauthorized(resp)
 	case http.StatusTooManyRequests:
 		return nil, ErrRateLimit
 	case http.StatusBadRequest:
@@ -636,7 +636,7 @@ func (s *JiraService) GetIssueTypeMetadata(ctx context.Context, projectKey strin
 	case http.StatusNotFound:
 		return nil, ErrNotFound
 	case http.StatusUnauthorized, http.StatusForbidden:
-		return nil, ErrUnauthorized
+		return nil, unauthorized(resp)
 	case http.StatusTooManyRequests:
 		return nil, ErrRateLimit
 	default:
@@ -724,7 +724,7 @@ func (s *JiraService) searchPage(ctx context.Context, jql, token string, size in
 		}
 		return page, ErrInvalidJQL
 	case http.StatusUnauthorized, http.StatusForbidden:
-		return page, ErrUnauthorized
+		return page, unauthorized(resp)
 	case http.StatusTooManyRequests:
 		return page, ErrRateLimit
 	default:
