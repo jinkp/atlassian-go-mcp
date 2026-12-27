@@ -3,7 +3,7 @@
 A Go platform that exposes Atlassian Cloud APIs via **three binaries**:
 
 - **`atlassian`** — CLI for humans (50+ commands)
-- **`atlassian-mcp`** — MCP server for AI agents (102 tools — Claude Code, OpenCode, Cursor, etc.)
+- **`atlassian-mcp`** — MCP server for AI agents (103 tools — Claude Code, OpenCode, Cursor, etc.)
 - **`atlassian-api`** — REST API server for dashboards and integrations (71 endpoints)
 
 ---
@@ -42,21 +42,21 @@ atlassian-mcp version --check
 | Binary | Location | Description |
 |--------|----------|-------------|
 | `atlassian.exe` | `~/.mcp/atlassian/` | CLI — 50+ commands |
-| `atlassian-mcp.exe` | `~/.mcp/atlassian/` | MCP server — 102 tools |
+| `atlassian-mcp.exe` | `~/.mcp/atlassian/` | MCP server — 103 tools |
 | `atlassian-api.exe` | `~/.mcp/atlassian/` | REST API — 71 endpoints |
 
 ### Selective module loading (MCP)
 
-By default the MCP server exposes 88 tools: all the modules except `confluence`. Use `--enable` to change it:
+By default the MCP server exposes 89 tools: all the modules except `confluence`. Use `--enable` to change it:
 
 ```powershell
-atlassian-mcp mcp --enable jira              # 25 tools (Jira only)
+atlassian-mcp mcp --enable jira              # 26 tools (Jira only)
 atlassian-mcp mcp --enable jira-read         # 16 read-only tools
-atlassian-mcp mcp --enable jira,agile        # 33 tools
+atlassian-mcp mcp --enable jira,agile        # 34 tools
 atlassian-mcp mcp --enable goals,metrics     # 10 tools
 atlassian-mcp mcp --enable bitbucket         # 31 tools (Bitbucket only)
 atlassian-mcp mcp --enable bitbucket-read    # 18 read-only tools
-atlassian-mcp mcp --enable all               # 102 tools (with Confluence)
+atlassian-mcp mcp --enable all               # 103 tools (with Confluence)
 ```
 
 Available modules: `jira`, `agile`, `goals`, `metrics`, `releases`, `projects`,
@@ -138,6 +138,7 @@ first, or all the granular ones.
 | `get_jira_statuses` | `read:jira-work`, or `read:status:jira`; with a project, also `read:issue-status:jira`, `read:issue-type:jira` |
 | `search_filters` | `read:jira-work`, or `read:filter:jira`, `read:jql:jira`, `read:project:jira`, `read:project-role:jira`, `read:user:jira`, `read:group:jira`, `read:application-role:jira`, `read:avatar:jira`, `read:issue-type-hierarchy:jira` |
 | `watch_issue` | `write:jira-work`, or `write:issue.watcher:jira`; with `stop`, also the ones of `get_current_user` |
+| `convert_issue` | `read:jira-work` and `write:jira-work`, or `write:issue:jira`, `read:issue:jira`, `read:issue-status:jira`, `read:issue-type:jira`, `read:status:jira`, and those to read an issue |
 
 ### Local files
 
@@ -357,7 +358,7 @@ atlassian bitbucket pr open <id>        # open the PR in your browser
 
 ---
 
-## MCP Server — 102 Tools
+## MCP Server — 103 Tools
 
 ```bash
 # Start server
@@ -387,7 +388,7 @@ ENABLE_WRITE=true ./atlassian-mcp mcp
 | `get_jira_statuses` | `project_key` (opt) | The statuses of a project for each issue type, or the ones of all the active workflows |
 | `search_filters` | `name`, `mine`, `max_results` (opt, default 50, at most 100) | The saved filters, with their JQL; with `mine`, only your own and your favourites |
 
-### Jira Write (9) — `ENABLE_WRITE=true`
+### Jira Write (10) — `ENABLE_WRITE=true`
 | Tool | Args | Description |
 |------|------|-------------|
 | `create_jira_issue` | `project_key`, `issue_type`, `summary` (req); `description`, `assignee_id`, `priority`, `labels` (opt) | Create issue |
@@ -399,6 +400,7 @@ ENABLE_WRITE=true ./atlassian-mcp mcp
 | `update_issue_comment` | `issue_key`, `comment_id`, `body` (req); `lose_format` (opt, default false) | Replace the whole text of a comment with plain text. If it has format, mentions, images or tables, it is refused unless `lose_format: true`; `previous_body` is the text it had. Who can see it does not change |
 | `add_issue_attachment` | `issue_key`, `path` (req, the whole path of one file, at most 100 MB) | Attach a file to an issue |
 | `watch_issue` | `issue_key` (req); `stop` (opt) | Follow an issue, or stop following it, as the owner of the token |
+| `convert_issue` | `issue_key`, `issue_type` (req); `parent_key` (req to make a subtask), `lose_status` (opt) | Convert an issue into a subtask, or a subtask into an issue, in its project. The answer has the type, status and parent it had. If the new type lacks its status, it is refused unless `lose_status`. Jira asks for the global permission of bulk change |
 
 ### Agile Read (4)
 | Tool | Args | Description |
@@ -703,7 +705,7 @@ atlassian-go-mcp/
 │   │   ├── projects/            # list, get, search, update
 │   │   └── teams/               # list, get, members
 │   ├── mcp/
-│   │   └── main.go              # MCP stdio server (102 tools)
+│   │   └── main.go              # MCP stdio server (103 tools)
 │   └── api/
 │       └── main.go              # REST API server (71 endpoints)
 ├── internal/

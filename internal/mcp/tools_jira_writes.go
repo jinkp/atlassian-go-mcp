@@ -2,6 +2,7 @@ package mcpserver
 
 import (
 	"context"
+	"errors"
 
 	"github.com/mark3labs/mcp-go/mcp"
 	"github.com/mark3labs/mcp-go/server"
@@ -28,5 +29,23 @@ func addJiraWriteTools(s *server.MCPServer, svc jira.Service, log audit.Logger) 
 				err = svc.WatchIssue(ctx, key)
 			}
 			return map[string]any{"issue_key": key, "watching": !stop}, err
+		}))
+	s.AddTool(mcp.NewTool("convert_issue",
+		mcp.WithDescription("Convert a Jira issue into a subtask of another one, or a subtask into an issue of its own, in the same project. before is the type, status and parent it had; show it to the user. If the new type does not have the status of the issue, it is refused unless lose_status. Requires ENABLE_WRITE=true."),
+		mcp.WithString("issue_key", mcp.Required(), mcp.Description("Issue key, e.g. PROJ-123")),
+		mcp.WithString("issue_type", mcp.Required(), mcp.Description("Name or ID of the new type, e.g. Sub-task or Task")),
+		mcp.WithString("parent_key", mcp.Description("Key of the parent. Required to make a subtask")),
+		mcp.WithBoolean("lose_status", mcp.Description("Accept that the status changes when the new type does not have it (default false)"))),
+		writeTool(log, "convert_issue", "jira", func(ctx context.Context, req mcp.CallToolRequest, fields map[string]any) (any, error) {
+			key, err := req.RequireString("issue_key")
+			if err != nil {
+				return nil, err
+			}
+			r := jira.ConvertRequest{Key: key, IssueType: mcp.ParseString(req, "issue_type", ""), ParentKey: mcp.ParseString(req, "parent_key", ""), LoseStatus: mcp.ParseBoolean(req, "lose_status", false)}
+			fields["issue_key"], fields["issue_type"], fields["parent_key"], fields["lose_status"] = r.Key, r.IssueType, r.ParentKey, r.LoseStatus
+			if r.IssueType == "" {
+				return nil, errors.New("issue_type is required")
+			}
+			return svc.ConvertIssue(ctx, r)
 		}))
 }

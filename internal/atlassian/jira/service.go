@@ -48,6 +48,7 @@ type Service interface {
 	SearchFilters(ctx context.Context, name string, mine bool, maxResults int) (*FilterList, error)
 	WatchIssue(ctx context.Context, key string) error
 	UnwatchIssue(ctx context.Context, key string) error
+	ConvertIssue(ctx context.Context, r ConvertRequest) (*ConvertResult, error)
 	GetChangelog(ctx context.Context, key string, maxResults int) (changes []Change, total int, err error)
 }
 
