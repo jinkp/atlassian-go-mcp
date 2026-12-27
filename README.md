@@ -341,7 +341,7 @@ ENABLE_WRITE=true ./atlassian-mcp mcp
 | `get_jira_boards` | `project_key` (req), `max_results` (opt) | List boards |
 | `get_jira_sprints` | `board_id` (req), `state` (opt), `max_results` (opt) | List sprints |
 | `get_active_sprint` | `board_id` (req) | Get active sprint |
-| `get_sprint_issues` | `sprint_id` (req), `max_results` (opt) | Issues in sprint |
+| `get_sprint_issues` | `sprint_id` (req), `max_results` (opt, default 50) | Issues in sprint; `more_results: true` (and `total: null`) when there are more than `max_results` |
 | `get_jira_epics` | `project_key` (req) | List epics |
 
 ### Agile Write (4) — `ENABLE_WRITE=true`
@@ -441,7 +441,7 @@ POST /jira/issues/{key}/transitions        (X-Enable-Write: true)
 GET  /agile/boards?project=...
 GET  /agile/boards/{boardId}/sprints?state=...
 GET  /agile/boards/{boardId}/sprints/active
-GET  /agile/sprints/{sprintId}/issues
+GET  /agile/sprints/{sprintId}/issues      (first 50; more_results says if there are others)
 POST /agile/sprints                        (X-Enable-Write: true)
 PUT  /agile/sprints/{sprintId}             (X-Enable-Write: true)
 POST /agile/sprints/{sprintId}/issues      (X-Enable-Write: true)

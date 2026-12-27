@@ -42,7 +42,7 @@ func (m *mockAgileService) GetSprintIssues(ctx context.Context, sprintID int, ma
 	if m.getSprintIssuesFunc != nil {
 		return m.getSprintIssuesFunc(ctx, sprintID, maxResults)
 	}
-	return &agile.SprintIssueResult{Issues: []agile.SprintIssue{}, Total: 0}, nil
+	return &agile.SprintIssueResult{Issues: []agile.SprintIssue{}, Total: new(0)}, nil
 }
 
 func (m *mockAgileService) UpdateSprint(ctx context.Context, sprintID int, req agile.UpdateSprintRequest) (*agile.Sprint, error) {
@@ -330,7 +330,7 @@ func TestToolGetJiraSprintIssues(t *testing.T) {
 						{Key: "PROJ-1", Summary: "Issue one", Status: "To Do", Assignee: "Alice"},
 						{Key: "PROJ-2", Summary: "Issue two", Status: "In Progress", Assignee: ""},
 					},
-					Total:      2,
+					Total:      new(2),
 					StartAt:    0,
 					MaxResults: 50,
 				}, nil
@@ -342,7 +342,7 @@ func TestToolGetJiraSprintIssues(t *testing.T) {
 			name: "empty sprint returns valid JSON with total 0",
 			args: map[string]any{"sprint_id": float64(200)},
 			mockFn: func(ctx context.Context, sprintID int, maxResults int) (*agile.SprintIssueResult, error) {
-				return &agile.SprintIssueResult{Issues: []agile.SprintIssue{}, Total: 0, MaxResults: 50}, nil
+				return &agile.SprintIssueResult{Issues: []agile.SprintIssue{}, Total: new(0), MaxResults: 50}, nil
 			},
 			wantIsError: false,
 			wantContain: `"total":0`,
@@ -369,7 +369,7 @@ func TestToolGetJiraSprintIssues(t *testing.T) {
 			mockFn: func(ctx context.Context, sprintID int, maxResults int) (*agile.SprintIssueResult, error) {
 				return &agile.SprintIssueResult{
 					Issues: []agile.SprintIssue{{Key: "PROJ-1", Summary: "X", Status: "To Do"}},
-					Total:  1,
+					Total:  new(1),
 				}, nil
 			},
 			wantIsError: false,
@@ -565,7 +565,7 @@ func TestToolGetJiraSprintIssues_MaxResultsPassthrough(t *testing.T) {
 	svc := &mockAgileService{
 		getSprintIssuesFunc: func(ctx context.Context, sprintID int, maxResults int) (*agile.SprintIssueResult, error) {
 			gotMaxResults = maxResults
-			return &agile.SprintIssueResult{Issues: []agile.SprintIssue{}, Total: 0}, nil
+			return &agile.SprintIssueResult{Issues: []agile.SprintIssue{}, Total: new(0)}, nil
 		},
 	}
 	handler := mcpserver.ToolGetJiraSprintIssues(svc)

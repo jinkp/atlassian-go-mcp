@@ -216,7 +216,7 @@ func TestSprintIssues_RendersTable(t *testing.T) {
 					{Key: "PROJ-1", Summary: "Issue one", Status: "In Progress", Assignee: "Alice"},
 					{Key: "PROJ-2", Summary: "Issue two", Status: "Done", Assignee: "Bob"},
 				},
-				Total: 2,
+				Total: new(2),
 			}, nil
 		},
 	}
@@ -245,7 +245,7 @@ func TestSprintIssues_RendersTable(t *testing.T) {
 func TestSprintIssues_EmptySprint(t *testing.T) {
 	svc := &mockAgileService{
 		getSprintIssuesFunc: func(_ context.Context, _ int, _ int) (*agilesvc.SprintIssueResult, error) {
-			return &agilesvc.SprintIssueResult{Issues: []agilesvc.SprintIssue{}, Total: 0}, nil
+			return &agilesvc.SprintIssueResult{Issues: []agilesvc.SprintIssue{}, Total: new(0)}, nil
 		},
 	}
 

@@ -425,7 +425,7 @@ func NewAtlassianServer(svc jira.Service, agileSvc agile.AgileService, goalsSvc 
 		s.AddTool(
 			mcp.NewTool(
 				"get_sprint_issues",
-				mcp.WithDescription("List issues in a sprint"),
+				mcp.WithDescription("List issues in a sprint. When more_results is true the list is not complete (total is null): raise max_results to get more"),
 				mcp.WithNumber(
 					"sprint_id",
 					mcp.Required(),

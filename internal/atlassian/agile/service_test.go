@@ -316,7 +316,7 @@ func TestGetSprintIssues(t *testing.T) {
 		{
 			name: "sprint with 3 issues",
 			handler: func(w http.ResponseWriter, r *http.Request) {
-				if !strings.Contains(r.URL.Path, "/rest/agile/1.0/sprint/100/issue") {
+				if !strings.Contains(r.URL.Path, "/rest/software/1.0/sprint/100/issue") {
 					t.Errorf("unexpected path: %s", r.URL.Path)
 				}
 				resp := map[string]interface{}{
@@ -448,8 +448,8 @@ func TestGetSprintIssues(t *testing.T) {
 			if result == nil {
 				t.Fatal("SprintIssueResult must not be nil")
 			}
-			if result.Total != tc.wantTotal {
-				t.Errorf("Total: got %d, want %d", result.Total, tc.wantTotal)
+			if result.Total == nil || *result.Total != tc.wantTotal {
+				t.Errorf("Total: got %v, want %d", result.Total, tc.wantTotal)
 			}
 			if len(result.Issues) != tc.wantIssues {
 				t.Errorf("len(Issues): got %d, want %d", len(result.Issues), tc.wantIssues)

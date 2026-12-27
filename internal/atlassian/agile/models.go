@@ -30,12 +30,13 @@ type SprintIssue struct {
 	Assignee string `json:"assignee"` // empty string when unassigned
 }
 
-// SprintIssueResult holds a page of sprint issues plus pagination metadata.
+// SprintIssueResult holds the issues of a sprint, up to the limit asked for.
 type SprintIssueResult struct {
-	Issues     []SprintIssue `json:"issues"`
-	Total      int           `json:"total"`
-	StartAt    int           `json:"start_at"`
-	MaxResults int           `json:"max_results"`
+	Issues      []SprintIssue `json:"issues"`
+	Total       *int          `json:"total"`        // nil when MoreResults: Jira does not say how many there are
+	StartAt     int           `json:"start_at"`     // always 0: the list starts at the first issue
+	MaxResults  int           `json:"max_results"`  // the limit asked for
+	MoreResults bool          `json:"more_results"` // the sprint has issues after these
 }
 
 // UpdateSprintRequest is the public partial-update request for a sprint; nil fields are omitted.
@@ -106,12 +107,11 @@ type sprintAPIItem struct {
 	CompleteDate string `json:"completeDate"`
 }
 
-// sprintIssuesAPIResponse is the JSON shape from GET /rest/agile/1.0/sprint/{id}/issue.
+// sprintIssuesAPIResponse is the JSON shape from GET /rest/software/1.0/sprint/{id}/issue.
 type sprintIssuesAPIResponse struct {
-	Issues     []sprintIssueAPIItem `json:"issues"`
-	Total      int                  `json:"total"`
-	StartAt    int                  `json:"startAt"`
-	MaxResults int                  `json:"maxResults"`
+	Issues        []sprintIssueAPIItem `json:"issues"`
+	NextPageToken string               `json:"nextPageToken"`
+	IsLast        *bool                `json:"isLast"`
 }
 
 type sprintIssueAPIItem struct {

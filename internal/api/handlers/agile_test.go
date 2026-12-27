@@ -41,7 +41,7 @@ func (m *mockAgileService) GetSprintIssues(ctx context.Context, sprintID int, ma
 	if m.getSprintIssuesFunc != nil {
 		return m.getSprintIssuesFunc(ctx, sprintID, maxResults)
 	}
-	return &agile.SprintIssueResult{Issues: []agile.SprintIssue{}, Total: 0}, nil
+	return &agile.SprintIssueResult{Issues: []agile.SprintIssue{}, Total: new(0)}, nil
 }
 func (m *mockAgileService) UpdateSprint(ctx context.Context, sprintID int, req agile.UpdateSprintRequest) (*agile.Sprint, error) {
 	if m.updateSprintFunc != nil {
@@ -215,7 +215,7 @@ func TestAgileGetSprintIssues(t *testing.T) {
 			getSprintIssuesFunc: func(ctx context.Context, sprintID int, maxResults int) (*agile.SprintIssueResult, error) {
 				return &agile.SprintIssueResult{
 					Issues: []agile.SprintIssue{{Key: "PROJ-1", Summary: "Fix bug"}},
-					Total:  1,
+					Total:  new(1),
 				}, nil
 			},
 		}, audit.NewNoopLogger())
@@ -234,6 +234,22 @@ func TestAgileGetSprintIssues(t *testing.T) {
 			t.Errorf("body %q does not contain total:1", w.Body.String())
 		}
 	})
+}
+
+func TestAgileGetSprintIssues_SaysWhenThereAreMore(t *testing.T) {
+	for want, result := range map[string]*agile.SprintIssueResult{
+		`"total":null,"more_results":true`: {Issues: []agile.SprintIssue{{Key: "PROJ-1"}}, MoreResults: true},
+		`"total":1,"more_results":false`:   {Issues: []agile.SprintIssue{{Key: "PROJ-1"}}, Total: new(1)},
+	} {
+		h := NewAgileHandler(&mockAgileService{getSprintIssuesFunc: func(context.Context, int, int) (*agile.SprintIssueResult, error) { return result, nil }}, audit.NewNoopLogger())
+		mux := http.NewServeMux()
+		mux.HandleFunc("GET /agile/sprints/{sprintId}/issues", h.GetSprintIssues)
+		w := httptest.NewRecorder()
+		mux.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/agile/sprints/10/issues", nil))
+		if w.Code != 200 || !strings.Contains(w.Body.String(), want) || !strings.Contains(w.Body.String(), `"items":[`) {
+			t.Errorf("%d %s, want %s", w.Code, w.Body.String(), want)
+		}
+	}
 }
 
 func TestAgileCreateSprint(t *testing.T) {

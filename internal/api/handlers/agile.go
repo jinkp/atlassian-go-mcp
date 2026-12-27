@@ -96,7 +96,7 @@ func (h *AgileHandler) GetSprintIssues(w http.ResponseWriter, r *http.Request) {
 		api.RespondError(w, status, err.Error(), code)
 		return
 	}
-	api.RespondJSON(w, http.StatusOK, api.ListResponse{Items: result.Issues, Total: result.Total})
+	api.RespondJSON(w, http.StatusOK, api.PageResponse{Items: result.Issues, Total: result.Total, MoreResults: result.MoreResults})
 }
 
 // createSprintBody is the JSON request body for CreateSprint.

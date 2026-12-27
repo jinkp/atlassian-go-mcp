@@ -6,11 +6,13 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"strconv"
 	"strings"
 
 	"github.com/jinkp/atlassian-go-mcp/internal/atlassian/client"
 	jira "github.com/jinkp/atlassian-go-mcp/internal/atlassian/jira"
+	"github.com/jinkp/atlassian-go-mcp/internal/atlassian/paging"
 )
 
 const defaultMaxResults = 50
@@ -157,25 +159,45 @@ func (s *AgileJiraService) GetSprints(ctx context.Context, boardID int, state st
 	return sprints, nil
 }
 
-// GetSprintIssues fetches issues for a sprint. Returns a non-nil SprintIssueResult
-// even when the sprint is empty. Returns ErrUnauthorized on 401/403, ErrNotFound on 404.
+// GetSprintIssues fetches the first maxResults issues of a sprint, following
+// the pages of Jira. Returns a non-nil SprintIssueResult even when the sprint is
+// empty. Returns ErrUnauthorized on 401/403, ErrNotFound on 404.
 func (s *AgileJiraService) GetSprintIssues(ctx context.Context, sprintID int, maxResults int) (*SprintIssueResult, error) {
 	if maxResults <= 0 {
 		maxResults = defaultMaxResults
 	}
+	issues, more, err := paging.Collect(maxResults, func(token string, size int) (paging.Page[SprintIssue], error) {
+		return s.sprintIssuesPage(ctx, sprintID, token, size)
+	})
+	if err != nil {
+		return nil, err
+	}
+	return &SprintIssueResult{
+		Issues:      issues,
+		Total:       paging.Total(len(issues), more),
+		MaxResults:  maxResults,
+		MoreResults: more,
+	}, nil
+}
 
-	endpoint := s.baseURL + "/rest/agile/1.0/sprint/" + strconv.Itoa(sprintID) + "/issue" +
-		"?maxResults=" + strconv.Itoa(maxResults)
+// sprintIssuesPage reads one page of the issues of a sprint.
+func (s *AgileJiraService) sprintIssuesPage(ctx context.Context, sprintID int, token string, size int) (paging.Page[SprintIssue], error) {
+	var page paging.Page[SprintIssue]
+	params := url.Values{"maxResults": {strconv.Itoa(size)}}
+	if token != "" {
+		params.Set("nextPageToken", token)
+	}
+	endpoint := s.baseURL + "/rest/software/1.0/sprint/" + strconv.Itoa(sprintID) + "/issue?" + params.Encode()
 
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint, nil)
 	if err != nil {
-		return nil, fmt.Errorf("agile: building request: %w", err)
+		return page, fmt.Errorf("agile: building request: %w", err)
 	}
 	req.Header.Set("Accept", "application/json")
 
 	resp, err := s.doer.Do(req)
 	if err != nil {
-		return nil, fmt.Errorf("agile: request failed: %w", err)
+		return page, fmt.Errorf("agile: request failed: %w", err)
 	}
 	defer resp.Body.Close()
 
@@ -183,42 +205,36 @@ func (s *AgileJiraService) GetSprintIssues(ctx context.Context, sprintID int, ma
 	case http.StatusOK:
 		// success — fall through to decode
 	case http.StatusUnauthorized, http.StatusForbidden:
-		return nil, jira.ErrUnauthorized
+		return page, jira.ErrUnauthorized
 	case http.StatusNotFound:
-		return nil, jira.ErrNotFound
+		return page, jira.ErrNotFound
 	case http.StatusBadRequest:
 		body, _ := io.ReadAll(resp.Body)
-		return nil, fmt.Errorf("agile: get sprint issues 400: %s", string(body))
+		return page, fmt.Errorf("agile: get sprint issues 400: %s", string(body))
 	default:
 		body, _ := io.ReadAll(resp.Body)
-		return nil, fmt.Errorf("agile: unexpected status %d: %s", resp.StatusCode, string(body))
+		return page, fmt.Errorf("agile: unexpected status %d: %s", resp.StatusCode, string(body))
 	}
 
 	var raw sprintIssuesAPIResponse
 	if err := json.NewDecoder(resp.Body).Decode(&raw); err != nil {
-		return nil, fmt.Errorf("agile: decoding sprint issues response: %w", err)
+		return page, fmt.Errorf("agile: decoding sprint issues response: %w", err)
 	}
 
-	issues := make([]SprintIssue, len(raw.Issues))
-	for i, item := range raw.Issues {
+	page.Next, page.Last = raw.NextPageToken, raw.IsLast
+	for _, item := range raw.Issues {
 		assignee := ""
 		if item.Fields.Assignee != nil {
 			assignee = item.Fields.Assignee.DisplayName
 		}
-		issues[i] = SprintIssue{
+		page.Items = append(page.Items, SprintIssue{
 			Key:      item.Key,
 			Summary:  item.Fields.Summary,
 			Status:   item.Fields.Status.Name,
 			Assignee: assignee,
-		}
+		})
 	}
-
-	return &SprintIssueResult{
-		Issues:     issues,
-		Total:      raw.Total,
-		StartAt:    raw.StartAt,
-		MaxResults: raw.MaxResults,
-	}, nil
+	return page, nil
 }
 
 // UpdateSprint updates a sprint's name, state, or dates.

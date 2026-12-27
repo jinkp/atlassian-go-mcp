@@ -36,6 +36,15 @@ type ListResponse struct {
 	Total int `json:"total"`
 }
 
+// PageResponse wraps a list that Jira pages with tokens. It has the fields of
+// ListResponse; Total is null when MoreResults, because Jira does not say how
+// many there are.
+type PageResponse struct {
+	Items       any  `json:"items"`
+	Total       *int `json:"total"`
+	MoreResults bool `json:"more_results"`
+}
+
 // listResponse is the unexported alias used in internal tests.
 type listResponse = ListResponse
 

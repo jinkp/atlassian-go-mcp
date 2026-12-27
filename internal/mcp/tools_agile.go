@@ -101,7 +101,8 @@ func ToolGetJiraActiveSprint(agileSvc agile.AgileService) server.ToolHandlerFunc
 
 // ToolGetJiraSprintIssues returns an MCP tool handler that fetches issues for a sprint.
 // Requires sprint_id (number); accepts optional max_results (default 50).
-// Returns JSON with issues array and total count. Empty sprint → {issues:[], total:0}.
+// Returns JSON with issues array, total count and more_results; total is null when
+// more_results is true. Empty sprint → {issues:[], total:0}.
 // All errors are returned as mcp.NewToolResultError — never as Go errors.
 func ToolGetJiraSprintIssues(agileSvc agile.AgileService) server.ToolHandlerFunc {
 	return func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
