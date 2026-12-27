@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"path/filepath"
+	"slices"
 	"time"
 
 	"github.com/mark3labs/mcp-go/mcp"
@@ -43,6 +44,15 @@ func ToolGetIssueAttachment(svc jira.Service, files *localfiles.Dirs) server.Too
 				return mcp.NewToolResultError(err.Error()), nil
 			}
 			defer root.Close()
+			if key != "" {
+				list, err := svc.ListAttachments(ctx, key)
+				if err != nil {
+					return mcp.NewToolResultError(err.Error()), nil
+				}
+				if !slices.ContainsFunc(list, func(a jira.Attachment) bool { return a.ID == id }) {
+					return mcp.NewToolResultError(fmt.Sprintf("attachment %s is not of %s: nothing was downloaded", id, key)), nil
+				}
+			}
 			a, name, err := svc.DownloadAttachment(ctx, id, root)
 			if err != nil {
 				return mcp.NewToolResultError(err.Error()), nil

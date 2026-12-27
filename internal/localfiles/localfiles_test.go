@@ -92,7 +92,8 @@ func TestSecretsAreAlwaysRefused(t *testing.T) {
 			t.Errorf("%s: %v", name, err)
 		}
 	}
-	for _, text := range []string{"-----BEGIN OPENSSH PRIVATE KEY-----\nabc", "note\r\n-----BEGIN PRIVATE KEY-----\n", "PuTTY-User-Key-File-3: ssh-ed25519"} {
+	for _, text := range []string{"-----BEGIN OPENSSH PRIVATE KEY-----\nabc", "note\r\n-----BEGIN PRIVATE KEY-----\n", "PuTTY-User-Key-File-3: ssh-ed25519",
+		`{"type": "service_account", "private_key": "-----BEGIN PRIVATE KEY-----\nabc"}`, "key: -----BEGIN RSA PRIVATE KEY-----"} {
 		if _, err := dirs.Open(write(t, text, start, "notes.txt")); err == nil || !strings.Contains(err.Error(), "secrets") {
 			t.Errorf("%q: %v", text, err)
 		}

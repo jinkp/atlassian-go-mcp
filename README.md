@@ -365,7 +365,7 @@ ENABLE_WRITE=true ./atlassian-mcp mcp
 | `get_issue_link_types` | — | List the issue link types |
 | `get_issue_type_metadata` | `project_key` (req) | List the issue types of a project |
 | `get_issue_changelog` | `issue_key` (req), `max_results` (opt, default 50, at most 1000) | Last changes of an issue: who, when, field, value before and after. `more_results: true` when there are older ones |
-| `get_issue_attachment` | `issue_key`, or `attachment_id` and `folder` | With `issue_key`, list the attachments. With the other two, download one (at most 100 MB) to an existing folder, given by its whole path. It never replaces a file |
+| `get_issue_attachment` | `issue_key`, or `attachment_id` and `folder` | With `issue_key`, list the attachments. With the other two, download one (at most 100 MB) to an existing folder, given by its whole path; with the three, only if the attachment is of that issue. It never replaces a file |
 
 ### Jira Write (8) — `ENABLE_WRITE=true`
 | Tool | Args | Description |

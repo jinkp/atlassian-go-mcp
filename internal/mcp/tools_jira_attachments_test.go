@@ -58,6 +58,9 @@ func TestGetIssueAttachmentTool(t *testing.T) {
 	}{
 		{map[string]any{"issue_key": "A-1"}, "list A-1", `[{"id":"5","filename":"a.txt","size":3,"author":"Ana"}]`},
 		{map[string]any{"attachment_id": "5", "folder": filepath.Join(dir, "f")}, "download 5 f", `a.txt"}`},
+		{map[string]any{"issue_key": "A-1", "attachment_id": "5", "folder": filepath.Join(dir, "f")}, "list A-1,download 5 f", `a.txt"}`},
+		{map[string]any{"issue_key": "A-1", "attachment_id": "6", "folder": filepath.Join(dir, "f")}, "list A-1", "attachment 6 is not of A-1"},
+		{map[string]any{"issue_key": "A-1", "attachment_id": "5"}, "", "give both attachment_id and folder"},
 		{map[string]any{"attachment_id": "5", "folder": t.TempDir()}, "", localfiles.EnvDirs},
 		{map[string]any{"attachment_id": "5"}, "", "folder"},
 		{map[string]any{"folder": "/f"}, "", "attachment_id"},
@@ -65,7 +68,7 @@ func TestGetIssueAttachmentTool(t *testing.T) {
 	} {
 		svc := &attachmentSvc{}
 		res, _ := mcpserver.ToolGetIssueAttachment(svc, files)(context.Background(), makeCallToolRequest(c.args))
-		if got := strings.Join(svc.calls, ","); got != c.call || res.IsError != (c.call == "") || !strings.Contains(getResultText(t, res), c.want) {
+		if got := strings.Join(svc.calls, ","); got != c.call || res.IsError == strings.Contains(getResultText(t, res), `"id"`) || !strings.Contains(getResultText(t, res), c.want) {
 			t.Errorf("%v: calls %s, %s", c.args, got, getResultText(t, res))
 		}
 	}

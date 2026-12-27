@@ -208,7 +208,8 @@ func followOne(path string, known func(string) bool) (string, error) {
 var (
 	secretFolders = []string{".git", ".ssh", ".atlassian", ".aws"}
 	secretNames   = regexp.MustCompile(`^(\.env.*|.*\.env|id_(rsa|dsa|ecdsa|ed25519)[^.]*|.*\.(pem|key|ppk|pfx|p12|jks|keystore))$`)
-	privateKey    = regexp.MustCompile(`(?m)^(-----BEGIN [A-Z0-9 ]*PRIVATE KEY( BLOCK)?-----|PuTTY-User-Key-File-)`)
+	// Anywhere in a line: a key can be a value of a JSON or YAML file.
+	privateKey = regexp.MustCompile(`(-----BEGIN [A-Z0-9 ]*PRIVATE KEY( BLOCK)?-----|PuTTY-User-Key-File-)`)
 )
 
 // IsSecret says whether the name of a file, or of a folder of its path, is one of
