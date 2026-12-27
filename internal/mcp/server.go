@@ -215,6 +215,17 @@ func NewAtlassianServer(svc jira.Service, agileSvc agile.AgileService, goalsSvc 
 			),
 			ToolGetIssueTypeMetadata(svc),
 		)
+
+		s.AddTool(
+			mcp.NewTool(
+				"get_issue_changelog",
+				mcp.WithDescription("Get the history of a Jira issue: who changed which field, when, and its values before and after. "+
+					"Returns the last changes, oldest first; more_results is true when there are older ones"),
+				mcp.WithString("issue_key", mcp.Required(), mcp.Description("Issue key, e.g. PROJ-123")),
+				mcp.WithNumber("max_results", mcp.Description("Most changes to return (default 50, at most 1000)")),
+			),
+			ToolGetIssueChangelog(svc),
+		)
 	}
 
 	// --- JIRA WRITE (3 tools) ---

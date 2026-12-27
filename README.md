@@ -3,7 +3,7 @@
 A Go platform that exposes Atlassian Cloud APIs via **three binaries**:
 
 - **`atlassian`** — CLI for humans (50+ commands)
-- **`atlassian-mcp`** — MCP server for AI agents (84 tools — Claude Code, OpenCode, Cursor, etc.)
+- **`atlassian-mcp`** — MCP server for AI agents (85 tools — Claude Code, OpenCode, Cursor, etc.)
 - **`atlassian-api`** — REST API server for dashboards and integrations (71 endpoints)
 
 ---
@@ -42,21 +42,21 @@ atlassian-mcp version --check
 | Binary | Location | Description |
 |--------|----------|-------------|
 | `atlassian.exe` | `~/.mcp/atlassian/` | CLI — 50+ commands |
-| `atlassian-mcp.exe` | `~/.mcp/atlassian/` | MCP server — 84 tools |
+| `atlassian-mcp.exe` | `~/.mcp/atlassian/` | MCP server — 85 tools |
 | `atlassian-api.exe` | `~/.mcp/atlassian/` | REST API — 71 endpoints |
 
 ### Selective module loading (MCP)
 
-By default the MCP server exposes 72 tools: all the modules except `confluence`. Use `--enable` to change it:
+By default the MCP server exposes 73 tools: all the modules except `confluence`. Use `--enable` to change it:
 
 ```powershell
 atlassian-mcp mcp --enable jira              # 14 tools (Jira only)
 atlassian-mcp mcp --enable jira-read         # 8 read-only tools
-atlassian-mcp mcp --enable jira,agile        # 22 tools
+atlassian-mcp mcp --enable jira,agile        # 23 tools
 atlassian-mcp mcp --enable goals,metrics     # 10 tools
 atlassian-mcp mcp --enable bitbucket         # 26 tools (Bitbucket only)
 atlassian-mcp mcp --enable bitbucket-read    # 13 read-only tools
-atlassian-mcp mcp --enable all               # 84 tools (with Confluence)
+atlassian-mcp mcp --enable all               # 85 tools (with Confluence)
 ```
 
 Available modules: `jira`, `agile`, `goals`, `metrics`, `releases`, `projects`,
@@ -113,10 +113,12 @@ go test ./...
 
 An API token with scopes needs these for the tools below. A write scope does not
 include the read one: add both. When the API names the missing scope, the error
-of the tool shows it.
+of the tool shows it. For Jira, use the classic scope, which comes first, or all
+the granular ones.
 
 | Tool | Scopes |
 |------|--------|
+| `get_issue_changelog` | `read:jira-work`, or `read:issue-meta:jira`, `read:avatar:jira`, `read:issue.changelog:jira` |
 | `bb_pipeline_steps`, `bb_pipeline_log` | `read:pipeline:bitbucket` |
 | `bb_my_prs` | `read:pullrequest:bitbucket`, `read:user:bitbucket` |
 | `bb_request_changes` | `read:pullrequest:bitbucket`, `write:pullrequest:bitbucket` |
@@ -323,7 +325,7 @@ atlassian bitbucket pr open <id>        # open the PR in your browser
 
 ---
 
-## MCP Server — 84 Tools
+## MCP Server — 85 Tools
 
 ```bash
 # Start server
@@ -333,7 +335,7 @@ atlassian bitbucket pr open <id>        # open the PR in your browser
 ENABLE_WRITE=true ./atlassian-mcp mcp
 ```
 
-### Jira Read (8)
+### Jira Read (9)
 | Tool | Args | Description |
 |------|------|-------------|
 | `get_jira_issue` | `issue_key` (req) | Get issue by key |
@@ -344,6 +346,7 @@ ENABLE_WRITE=true ./atlassian-mcp mcp
 | `get_issue_comments` | `issue_key` (req), `max_results` (opt, default 50) | List comments of an issue |
 | `get_issue_link_types` | — | List the issue link types |
 | `get_issue_type_metadata` | `project_key` (req) | List the issue types of a project |
+| `get_issue_changelog` | `issue_key` (req), `max_results` (opt, default 50, at most 1000) | Last changes of an issue: who, when, field, value before and after. `more_results: true` when there are older ones |
 
 ### Jira Write (6) — `ENABLE_WRITE=true`
 | Tool | Args | Description |
@@ -648,7 +651,7 @@ atlassian-go-mcp/
 │   │   ├── projects/            # list, get, search, update
 │   │   └── teams/               # list, get, members
 │   ├── mcp/
-│   │   └── main.go              # MCP stdio server (84 tools)
+│   │   └── main.go              # MCP stdio server (85 tools)
 │   └── api/
 │       └── main.go              # REST API server (71 endpoints)
 ├── internal/
