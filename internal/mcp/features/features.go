@@ -44,10 +44,10 @@ var allModules = []string{
 // server compares it with the tools that are registered.
 // jira:       get_jira_issue, search_jira_issues, get_jira_transitions, get_jira_epics,
 //             lookup_jira_account_id, get_issue_comments, get_issue_link_types,
-//             get_issue_type_metadata, get_issue_changelog (9 read)
+//             get_issue_type_metadata, get_issue_changelog, get_issue_attachment (10 read)
 //             create_jira_issue, update_jira_issue, transition_jira_issue,
 //             add_comment_to_issue, link_issues, add_worklog,
-//             update_issue_comment (7 write)
+//             update_issue_comment, add_issue_attachment (8 write)
 // agile:      get_jira_boards, get_jira_sprints, get_active_sprint, get_sprint_issues (4 read)
 //             create_sprint, update_sprint, move_issues_to_sprint, move_issues_to_epic (4 write)
 // goals:      get_site_id, get_goal, search_goals (3 read)
@@ -74,7 +74,7 @@ var allModules = []string{
 //             create_confluence_page, update_confluence_page,
 //             create_footer_comment, create_inline_comment (4 write)
 var moduleToolCounts = map[string][2]int{
-	ModuleJira:       {9, 7},
+	ModuleJira:       {10, 8},
 	ModuleAgile:      {4, 4},
 	ModuleGoals:      {3, 3},
 	ModuleMetrics:    {1, 3},

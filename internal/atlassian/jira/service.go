@@ -34,6 +34,9 @@ type Service interface {
 	GetIssueLinkTypes(ctx context.Context) ([]IssueLinkType, error)
 	AddWorklog(ctx context.Context, key string, req AddWorklogRequest) (*Worklog, error)
 	GetIssueTypeMetadata(ctx context.Context, projectKey string) ([]IssueTypeMeta, error)
+	ListAttachments(ctx context.Context, key string) ([]Attachment, error)
+	DownloadAttachment(ctx context.Context, id, folder string) (a *Attachment, path string, err error)
+	AddAttachment(ctx context.Context, key, path string) (*Attachment, error)
 	UpdateComment(ctx context.Context, key, id, body string) (before, now *Comment, err error)
 	GetChangelog(ctx context.Context, key string, maxResults int) (changes []Change, total int, err error)
 }

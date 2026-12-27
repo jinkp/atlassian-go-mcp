@@ -99,7 +99,13 @@ func (c *Client) ForBaseURL(baseURL string) (*Client, error) {
 // redirect is a *RedirectError.
 func (c *Client) Do(req *http.Request) (*http.Response, error) {
 	req.Header.Set("User-Agent", userAgent)
-	resp, err := c.httpClient.Do(req)
+	hc := c.httpClient
+	if slow, _ := req.Context().Value(allowSlowTransferKey{}).(bool); slow {
+		other := *hc
+		other.Timeout = max(transferTimeout, hc.Timeout)
+		hc = &other
+	}
+	resp, err := hc.Do(req)
 	var refused *RedirectError
 	if errors.As(err, &refused) {
 		return nil, refused // without the *url.Error, which prints the query string
