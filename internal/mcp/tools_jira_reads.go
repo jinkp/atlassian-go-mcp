@@ -22,4 +22,14 @@ func addJiraReadTools(s *server.MCPServer, svc jira.Service) {
 			}
 			return svc.GetWorklogs(ctx, key, limitArg(req, 50, paging.MaxItems))
 		}))
+	s.AddTool(mcp.NewTool("get_project_components",
+		mcp.WithDescription("List the components of a Jira project"),
+		mcp.WithString("project_key", mcp.Required(), mcp.Description("Project key, e.g. PROJ"))),
+		readTool(func(ctx context.Context, req mcp.CallToolRequest) (any, error) {
+			key, err := req.RequireString("project_key")
+			if err != nil {
+				return nil, err
+			}
+			return svc.GetComponents(ctx, key)
+		}))
 }

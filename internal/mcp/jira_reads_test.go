@@ -15,3 +15,16 @@ func TestJiraIssueWorklogs(t *testing.T) {
 	f.has(text, `"total":5`, `"more_results":true`, `"seconds":7200`)
 	f.fails("get_issue_worklogs", nil, "issue_key")
 }
+
+func TestJiraProjectComponents(t *testing.T) {
+	const path = "GET /rest/api/3/project/A/components"
+	f := newFakeAPI(t, map[string]string{path: `[{"id":"1","name":"API","description":"the API","lead":{"displayName":"Ana"}}]`})
+	if got := f.call("get_project_components", args{"project_key": "A"}); got != `[{"id":"1","name":"API","description":"the API","lead":"Ana"}]` {
+		t.Error(got)
+	}
+	f.answer[path] = "[]"
+	if got := f.call("get_project_components", args{"project_key": "A"}); got != "[]" {
+		t.Error(got)
+	}
+	f.fails("get_project_components", nil, "project_key")
+}

@@ -42,6 +42,7 @@ type Service interface {
 	GetMyself(ctx context.Context) (*Account, error)
 	SearchAssignable(ctx context.Context, issueKey, projectKey, query string, maxResults int) ([]Account, error)
 	GetWorklogs(ctx context.Context, key string, last int) (*WorklogList, error)
+	GetComponents(ctx context.Context, projectKey string) ([]Component, error)
 	GetChangelog(ctx context.Context, key string, maxResults int) (changes []Change, total int, err error)
 }
 
