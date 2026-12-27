@@ -50,7 +50,7 @@ var moduleToolCounts = map[string][2]int{
 	ModuleReleases:   {5, 2},
 	ModuleProjects:   {3, 1},
 	ModuleTeams:      {3, 0},
-	ModuleBitbucket:  {16, 12},
+	ModuleBitbucket:  {18, 12},
 	ModuleConfluence: {8, 4},
 }
 

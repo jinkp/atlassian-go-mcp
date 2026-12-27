@@ -60,6 +60,8 @@ type BitbucketService interface {
 	CreatePRTask(ctx context.Context, workspace, repo string, id int, message string) (*PullRequestTask, error)
 	ResolvePRTask(ctx context.Context, workspace, repo string, prID, taskID int) error
 	RunPipeline(ctx context.Context, workspace, repo, branch string) (*Pipeline, error)
+	ListCommits(ctx context.Context, workspace, repo string, q CommitQuery) (commits []Commit, more bool, err error)
+	GetCommit(ctx context.Context, workspace, repo, hash string) (*CommitDetail, error)
 	UpdatePRComment(ctx context.Context, workspace, repo string, prID, commentID int, message string) (before, now *PullRequestComment, err error)
 	ResolvePRComment(ctx context.Context, workspace, repo string, prID, commentID int, reopen bool) error
 }

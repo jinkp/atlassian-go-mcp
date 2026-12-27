@@ -194,8 +194,8 @@ func TestEnabledToolCount(t *testing.T) {
 		{"F3.10 releases → 7", "releases", 7},
 		{"F3.11 projects → 4", "projects", 4},
 		{"F3.12 teams → 3", "teams", 3},
-		{"F3.15 bitbucket → 28", "bitbucket", 28},
-		{"F3.16 bitbucket-read → 16", "bitbucket-read", 16},
+		{"F3.15 bitbucket → 30", "bitbucket", 30},
+		{"F3.16 bitbucket-read → 18", "bitbucket-read", 18},
 		{"F3.17 bitbucket-write → 12", "bitbucket-write", 12},
 		{"F3.18 confluence → 12", "confluence", 12},
 		{"F3.19 confluence-read → 8", "confluence-read", 8},
@@ -301,8 +301,8 @@ func TestDiagnostics(t *testing.T) {
 // TestTotalToolCount validates the exported total.
 func TestTotalToolCount(t *testing.T) {
 	got := TotalToolCount()
-	if got != 90 {
-		t.Errorf("TotalToolCount(): got %d, want 90", got)
+	if got != 92 {
+		t.Errorf("TotalToolCount(): got %d, want 92", got)
 	}
 }
 

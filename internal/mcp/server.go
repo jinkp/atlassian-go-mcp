@@ -1261,6 +1261,7 @@ func NewAtlassianServer(svc jira.Service, agileSvc agile.AgileService, goalsSvc 
 			),
 			ToolBitbucketPipelineLog(bitbucketSvc),
 		)
+		addBitbucketCommitTools(s, bitbucketSvc)
 	}
 
 	// --- BITBUCKET WRITE (6 tools) ---
