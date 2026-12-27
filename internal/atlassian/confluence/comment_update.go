@@ -128,11 +128,14 @@ func mayBeDone(err error) bool {
 
 var (
 	openTag = regexp.MustCompile(`<([a-zA-Z][\w:-]*)([^>]*?)\s*/?>`)
-	ownID   = regexp.MustCompile(`\s(?:ac:local-id|ac:macro-id|ac:schema-version|local-id)=(?:"[^"]*"|'[^']*')`)
+	// parameter is one of a macro, with its value
+	parameter = regexp.MustCompile(`(?s)<ac:parameter([^>]*)>(.*?)</ac:parameter>`)
+	ownID     = regexp.MustCompile(`\s(?:ac:local-id|ac:macro-id|ac:schema-version|local-id)=(?:"[^"]*"|'[^']*')`)
 )
 
 // lostMarkup names the tags that old has and body does not. One with other
-// attributes is another one: they give the colours, and say who is mentioned.
+// attributes is another one: they give the colours, and say who is mentioned. The
+// parameters of the macros count with their value.
 func lostMarkup(old, body string) []string {
 	count := func(text string, each func(tag, name string)) {
 		for _, m := range openTag.FindAllStringSubmatch(text, -1) {
@@ -143,10 +146,16 @@ func lostMarkup(old, body string) []string {
 			each(name+strings.ReplaceAll(attrs, "'", `"`), name)
 		}
 	}
+	all := func(text string, each func(tag, name string)) {
+		count(text, each)
+		for _, m := range parameter.FindAllStringSubmatch(text, -1) {
+			each("="+strings.ReplaceAll(ownID.ReplaceAllString(m[1], ""), "'", `"`)+">"+m[2], "ac:parameter")
+		}
+	}
 	has := map[string]int{}
-	count(body, func(tag, _ string) { has[tag]++ })
+	all(body, func(tag, _ string) { has[tag]++ })
 	var lost []string
-	count(old, func(tag, name string) {
+	all(old, func(tag, name string) {
 		if has[tag]--; has[tag] < 0 {
 			lost = append(lost, name)
 		}

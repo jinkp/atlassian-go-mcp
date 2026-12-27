@@ -144,7 +144,7 @@ first, or all the granular ones.
 | `get_page_versions`, `compare_page_versions` | `read:page:confluence` |
 | `resolve_confluence_comment`, `update_confluence_comment` | `read:comment:confluence`, `write:comment:confluence` |
 | `move_confluence_page` | `read:page:confluence`, `read:hierarchical-content:confluence`, and `write:confluence-content` or `write:page:confluence` |
-| `copy_confluence_page` | `write:confluence-content`, or `write:page:confluence`, `read:content-details:confluence` |
+| `copy_confluence_page` | `write:confluence-content`, or `write:page:confluence`, `read:content-details:confluence`; without `wider_access`, also `read:content.metadata:confluence`, `read:page:confluence`, and `read:folder:confluence`, `read:whiteboard:confluence`, `read:database:confluence` if there are any above |
 | `search_atlassian` | `search:confluence` or `read:content-details:confluence`, and those of `search_jira_issues` |
 
 ### Local files
@@ -407,7 +407,7 @@ ENABLE_WRITE=true ./atlassian-mcp mcp
 | `update_issue_comment` | `issue_key`, `comment_id`, `body` (req); `lose_format` (opt, default false) | Replace the whole text of a comment with plain text. If it has format, mentions, images or tables, it is refused unless `lose_format: true`; `previous_body` is the text it had. Who can see it does not change |
 | `add_issue_attachment` | `issue_key`, `path` (req, the whole path of one file, at most 100 MB) | Attach a file to an issue |
 | `watch_issue` | `issue_key` (req); `stop` (opt) | Follow an issue, or stop following it, as the owner of the token |
-| `convert_issue` | `issue_key`, `issue_type` (req); `parent_key` (req to make a subtask), `lose_status` (opt) | Convert an issue into a subtask, or a subtask into an issue, in its project. The answer has the type, status and parent it had. If the new type lacks its status, it is refused unless `lose_status`, and `status_changed` says that Jira put another one. Jira may also drop the values of fields that the new type does not have; the tool cannot tell which. Jira asks for the global permission of bulk change |
+| `convert_issue` | `issue_key`, `issue_type` (req); `parent_key` (req to make a subtask), `lose_status` (opt) | Convert an issue into a subtask, or a subtask into an issue, in its project. The answer has the type, status and parent it had. If the new type lacks its status, it is refused unless `lose_status`, and `status_changed` says that Jira put another one. Jira may also drop the values of fields that the new type does not have, and fill its mandatory ones with defaults; the tool cannot tell which. Jira asks for the global permission of bulk change |
 
 ### Agile Read (4)
 | Tool | Args | Description |
@@ -540,7 +540,7 @@ ENABLE_WRITE=true ./atlassian-mcp mcp
 | `resolve_confluence_comment` | `comment_id` (req); `reopen` (opt) | Resolve an inline comment, or open it again. The ones at the foot of a page cannot be resolved |
 | `update_confluence_comment` | `comment_id`, `body` (req); `lose_format` (opt) | Replace the text of a comment. The answer has the text it had. If the new one loses format (colours and alignment too), a macro, a mention, a link or an image, it is refused unless `lose_format` |
 | `move_confluence_page` | `page_id`, `target_id` (req); `position` (opt: `append`, the default, `before` or `after`), `lose_place` (opt) | Move a page, with the ones below it. The answer has where it was, and the arguments that put it back (as the last one of its parent if `same_order` is false; if its parent is not a page, such as a folder, Confluence may refuse it). The restrictions that it takes from the pages above it change. A page without a parent cannot be put back, and needs `lose_place` |
-| `copy_confluence_page` | `page_id`, `parent_id`, `title` (req) | Copy a page under another one, with its attachments, labels, properties, content of apps and restrictions, and without the pages below it. Confluence does not say that it copies comments or versions |
+| `copy_confluence_page` | `page_id`, `parent_id`, `title` (req); `wider_access` (opt) | Copy a page under another one, with its attachments, labels, properties, content of apps and restrictions, and without the pages below it. Confluence does not say that it copies comments or versions. If something above the original restricts who sees or edits it, and is not above the copy, or if that cannot be read, it is refused unless `wider_access`. The permissions of the spaces are not compared |
 
 ---
 

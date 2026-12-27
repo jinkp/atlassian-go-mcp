@@ -73,6 +73,10 @@ func TestJiraConvertIssueRefuses(t *testing.T) {
 	}
 	f = convertAPI(t, aSub)
 	f.fails("convert_issue", args{"issue_key": "A-1", "issue_type": "Task", "parent_key": "A-2"}, "only a subtask")
+	f.fails("convert_issue", args{"issue_key": "A-1", "issue_type": "Sub-task", "parent_key": "A-2"}, "already a subtask")
+	if len(f.calls) != 2 {
+		t.Errorf("%q", f.calls)
+	}
 	f = convertAPI(t, `{"key":"A-1","fields":{"project":{"key":"A"},"issuetype":{"id":"10"},"status":{"id":"1"},"subtasks":[{"key":"A-3"}]}}`)
 	f.fails("convert_issue", args{"issue_key": "A-1", "issue_type": "Sub-task", "parent_key": "A-2"}, "A-3")
 }
@@ -95,13 +99,31 @@ func TestJiraConvertIssueResults(t *testing.T) {
 	f.answer["GET /rest/api/3/bulk/queue/77"] = `{"status":"COMPLETE","failedAccessibleIssues":{"1":["Parent is not valid"]}}`
 	f.fails("convert_issue", a, "Parent is not valid")
 	f.answer["GET /rest/api/3/bulk/queue/77"] = `{"status":"DEAD"}`
-	f.fails("convert_issue", a, "DEAD", "not known", "A-9")
+	f.fails("convert_issue", a, "DEAD", "not known", "A-9", "task 77")
+	f.answer["GET /rest/api/3/bulk/queue/77"] = `{"status":"COMPLETE","invalidOrInaccessibleIssueCount":1}`
+	f.fails("convert_issue", a, "was not converted", "not valid")
 	f.answer["GET /rest/api/3/bulk/queue/77"] = `{"status":"RUNNING"}`
-	f.fails("convert_issue", a, "not known", "A-9")
-	f.answer["GET /rest/api/3/bulk/queue/77"] = "500"
-	f.fails("convert_issue", a, "not known", "A-9")
+	f.fails("convert_issue", a, "not known", "A-9", "task 77")
+	looks := len(f.calls)
+	f.answer["GET /rest/api/3/bulk/queue/77"] = "500" // the ones that fail are looks too
+	f.fails("convert_issue", a, "not known", "A-9", "task 77", "500")
+	if len(f.calls) != looks {
+		t.Errorf("%d calls, and %d when it is running", len(f.calls), looks)
+	}
 	f.answer["POST /rest/api/3/bulk/issues/move"] = "500"
 	f.fails("convert_issue", a, "not known", "A-9")
 	f.answer["POST /rest/api/3/bulk/issues/move"] = `400 {"errorMessages":["no permission"]}`
 	f.fails("convert_issue", a, "no permission")
+}
+
+// One look that fails does not end the wait.
+func TestJiraConvertIssueKeepsLooking(t *testing.T) {
+	f := convertAPI(t, aTask)
+	f.answer["GET /rest/api/3/bulk/queue/77"] = "500"
+	f.after = func(call int) {
+		if call == 5 {
+			f.answer["GET /rest/api/3/bulk/queue/77"] = `{"status":"COMPLETE","processedAccessibleIssues":[1]}`
+		}
+	}
+	f.has(f.call("convert_issue", args{"issue_key": "A-1", "issue_type": "Sub-task", "parent_key": "A-2"}), `"parent":"A-2"`)
 }

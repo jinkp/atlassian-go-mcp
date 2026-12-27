@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"strconv"
 
 	"github.com/mark3labs/mcp-go/mcp"
@@ -60,13 +61,13 @@ type keepsError struct {
 
 func (e *keepsError) Unwrap() error { return e.error }
 
-// requireID reads an argument that is a positive number.
+// requireID reads an argument that is a positive whole number.
 func requireID(req mcp.CallToolRequest, name string) (int, error) {
-	id := mcp.ParseInt(req, name, 0)
-	if id <= 0 {
+	id := mcp.ParseFloat64(req, name, 0)
+	if id <= 0 || id != math.Trunc(id) || id > 1<<53 {
 		return 0, fmt.Errorf("%s must be a positive integer", name)
 	}
-	return id, nil
+	return int(id), nil
 }
 
 // optionalID reads an argument that is a positive number, or 0 when it is not given.

@@ -3,6 +3,7 @@ package confluence
 import (
 	"cmp"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -90,7 +91,11 @@ func (s *ConfluenceService) MovePage(ctx context.Context, r MoveRequest) (*MoveR
 	}
 	err = s.call(ctx, http.MethodPut, apiV1+"/content/"+r.PageID+"/move/"+r.Position+"/"+r.TargetID, nil, nil)
 	if mayBeDone(err) {
-		return nil, fmt.Errorf("%w. It is not known whether the page was moved: look at it before you try again. It was %s", err, was)
+		back := ""
+		if b, jsonErr := json.Marshal(out.PutBack); out.PutBack != nil && jsonErr == nil {
+			back = fmt.Sprintf(`. If it was moved, this puts it back: "put_back":%s`, b)
+		}
+		return nil, fmt.Errorf("%w. It is not known whether the page was moved: look at it before you try again. It was %s%s", err, was, back)
 	}
 	if err != nil {
 		return nil, err
@@ -165,13 +170,20 @@ type CopiedPage struct {
 }
 
 // CopyPage copies one page under another one, with its attachments, labels,
-// properties, content of apps and restrictions, and without the pages below it.
-func (s *ConfluenceService) CopyPage(ctx context.Context, pageID, parentID, title string) (*CopiedPage, error) {
+// properties, content of apps and restrictions, and without the pages below it. If
+// more people could see or edit the copy, because of the pages above the original, it
+// is refused unless widerAccess.
+func (s *ConfluenceService) CopyPage(ctx context.Context, pageID, parentID, title string, widerAccess bool) (*CopiedPage, error) {
 	if err := errors.Join(checkID("page_id", pageID), checkID("parent_id", parentID)); err != nil {
 		return nil, err
 	}
 	if title == "" {
 		return nil, errors.New("confluence: title is required: a space cannot have two pages with the same one")
+	}
+	if !widerAccess {
+		if err := s.sameAccess(ctx, pageID, parentID); err != nil {
+			return nil, fmt.Errorf("%w. To copy it anyway, use wider_access", err)
+		}
 	}
 	var made struct {
 		ID    string `json:"id"`

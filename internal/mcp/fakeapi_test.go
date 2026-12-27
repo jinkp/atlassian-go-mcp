@@ -25,6 +25,7 @@ type fakeAPI struct {
 	t      *testing.T
 	calls  []string
 	answer map[string]string // of "METHOD /path": the JSON, or "status text"
+	after  func(call int)    // runs after each answer, with the number of the call
 	log    strings.Builder
 	tools  func(name string) (handler func(args) (string, bool))
 }
@@ -53,6 +54,9 @@ func newFakeAPI(t *testing.T, answer map[string]string) *fakeAPI {
 			text = strings.TrimSpace(text[3:])
 		}
 		_, _ = io.WriteString(w, strings.ReplaceAll(text, "HOST", "http://"+r.Host))
+		if f.after != nil {
+			f.after(len(f.calls))
+		}
 	}))
 	t.Cleanup(srv.Close)
 	c, err := client.NewClient(client.Config{BaseURL: srv.URL, Email: "u", APIToken: "tok"})
@@ -119,15 +123,11 @@ func (f *fakeAPI) sent(want ...string) {
 // Every write tool is refused before it does anything.
 func TestEveryWriteToolNeedsEnableWrite(t *testing.T) {
 	f := newFakeAPI(t, nil)
-	s := mcpserver.NewAtlassianServer(nil, nil, nil, nil, nil, nil, nil, nil, audit.NewNoopLogger(), features.Parse("all"))
+	t.Setenv("ENABLE_WRITE", "")
 	for _, m := range modules {
 		for _, name := range registered(m + "-write") {
-			t.Setenv("ENABLE_WRITE", "")
-			res, err := s.GetTool(name).Handler(context.Background(), makeCallToolRequest(nil))
-			if err != nil || !res.IsError || !strings.Contains(getResultText(t, res), "ENABLE_WRITE") {
-				t.Errorf("%s: %+v %v", name, res, err)
-			}
+			f.fails(name, nil, "ENABLE_WRITE")
+			f.sent()
 		}
 	}
-	f.sent()
 }

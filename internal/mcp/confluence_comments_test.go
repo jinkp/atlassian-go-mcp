@@ -22,6 +22,10 @@ func TestConfluenceResolveComment(t *testing.T) {
 	if len(f.calls) != 1 {
 		t.Errorf("%q", f.calls)
 	}
+	f.answer["GET "+inline] = comment("resolved", "x")
+	f.answer["PUT "+inline] = comment("reopened", "x")
+	f.has(f.call("resolve_confluence_comment", args{"comment_id": "5", "reopen": true}), `"status":"reopened"`, `"changed":true`)
+	f.sent("GET "+inline+"?body-format=storage", "PUT "+inline+` {"body":{"representation":"storage","value":"x"},"resolved":false,"version":{"number":3}}`)
 	f.answer["GET "+inline] = comment("dangling", "<p>x</p>")
 	f.fails("resolve_confluence_comment", args{"comment_id": "5"}, "text that it was on")
 	f.answer["GET "+inline] = "404"
@@ -74,4 +78,14 @@ func TestConfluenceUpdateCommentKeepsTheFormat(t *testing.T) {
 	f.answer["GET "+footer] = comment("", "<p local-id='1'><span style='color: red;'>r</span></p><p style='text-align: center;'>c</p>")
 	f.fails("update_confluence_comment", args{"comment_id": "5", "body": "<p>r</p><p>c</p>"}, "p, span")
 	f.call("update_confluence_comment", args{"comment_id": "5", "body": "<p><span style='color: red;'>R</span></p><p style='text-align: center;'>c</p>"})
+}
+
+// The parameters of a macro say what it does, such as the language of a code.
+func TestConfluenceUpdateCommentKeepsTheParameters(t *testing.T) {
+	macro := func(language string) string {
+		return "<ac:structured-macro ac:name='code'><ac:parameter ac:name='language'>" + language + "</ac:parameter></ac:structured-macro>"
+	}
+	f := newFakeAPI(t, map[string]string{"GET " + footer: comment("", macro("go")), "PUT " + footer: comment("", "x")})
+	f.fails("update_confluence_comment", args{"comment_id": "5", "body": macro("java")}, "ac:parameter", "lose_format")
+	f.call("update_confluence_comment", args{"comment_id": "5", "body": "<p>new</p>" + macro("go")})
 }

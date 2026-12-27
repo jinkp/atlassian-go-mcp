@@ -67,21 +67,36 @@ func TestConfluenceMovePageRefuses(t *testing.T) {
 		f.sent()
 	}
 	f.answer["PUT /wiki/rest/api/content/7/move/append/9"] = "500"
-	f.fails("move_confluence_page", args{"page_id": "7", "target_id": "9"}, "not known", `under 3`)
+	f.fails("move_confluence_page", args{"page_id": "7", "target_id": "9"}, "not known", `under 3`, `"put_back":{"page_id":"7","target_id":"6","position":"after","same_order":true}`)
 	f.answer["PUT /wiki/rest/api/content/7/move/append/9"] = `400 {"message":"same name"}`
 	f.fails("move_confluence_page", args{"page_id": "7", "target_id": "9"}, "same name")
 }
 
+func copyAPI(t *testing.T) *fakeAPI {
+	t.Helper()
+	return newFakeAPI(t, map[string]string{
+		"POST /wiki/rest/api/content/7/copy":           `{"id":"20","title":"Copy","space":{"key":"DEV"}}`,
+		"GET /wiki/api/v2/pages/7/ancestors":           `{"results":[{"id":"1","type":"page"},{"id":"2","type":"folder"},{"id":"3","type":"page"}]}`,
+		"GET /wiki/api/v2/pages/9/ancestors":           `{"results":[{"id":"1","type":"page"}]}`,
+		"GET /wiki/api/v2/folders/2/restriction-state": `{"state":"OPEN"}`,
+		"GET /wiki/api/v2/pages/3/restriction-state":   `{"state":"OPEN"}`,
+	})
+}
+
+const copyCall = "POST /wiki/rest/api/content/7/copy"
+
 func TestConfluenceCopyPage(t *testing.T) {
-	const path = "POST /wiki/rest/api/content/7/copy"
-	f := newFakeAPI(t, map[string]string{path: `{"id":"20","title":"Copy","space":{"key":"DEV"}}`})
+	f := copyAPI(t)
 	a := args{"page_id": "7", "parent_id": "9", "title": "Copy"}
 	if got := f.call("copy_confluence_page", a); got != `{"page_id":"20","title":"Copy","space_key":"DEV","parent_id":"9","copied_from":"7"}` {
 		t.Error(got)
 	}
-	f.sent(path + ` {"copyAttachments":true,"copyCustomContents":true,"copyLabels":true,"copyPermissions":true,"copyProperties":true,"destination":{"type":"parent_page","value":"9"},"pageTitle":"Copy"}`)
-	f.has(f.log.String(), "copy_confluence_page")
-	f.answer[path] = "500"
+	// the page 1 is above both: what it restricts is the same
+	f.sent("GET /wiki/api/v2/pages/7/ancestors?limit=250", "GET /wiki/api/v2/pages/9/ancestors?limit=250",
+		"GET /wiki/api/v2/folders/2/restriction-state", "GET /wiki/api/v2/pages/3/restriction-state",
+		copyCall+` {"copyAttachments":true,"copyCustomContents":true,"copyLabels":true,"copyPermissions":true,"copyProperties":true,"destination":{"type":"parent_page","value":"9"},"pageTitle":"Copy"}`)
+	f.has(f.log.String(), "copy_confluence_page", `"wider_access":false`)
+	f.answer[copyCall] = "500"
 	f.fails("copy_confluence_page", a, "not known")
 	for _, name := range []string{"page_id", "parent_id", "title"} {
 		b := args{"page_id": "7", "parent_id": "9", "title": "Copy"}
@@ -89,4 +104,45 @@ func TestConfluenceCopyPage(t *testing.T) {
 		f.fails("copy_confluence_page", b, name)
 		f.sent()
 	}
+}
+
+// The copy does not take the restrictions of the pages above the original.
+func TestConfluenceCopyPageWithWiderAccess(t *testing.T) {
+	f := copyAPI(t)
+	a := args{"page_id": "7", "parent_id": "9", "title": "Copy"}
+	refused := func(want ...string) {
+		t.Helper()
+		f.fails("copy_confluence_page", a, append(want, "wider_access")...)
+		if strings.Contains(strings.Join(f.calls, " "), "POST") {
+			t.Errorf("%q", f.calls)
+		}
+	}
+	const state = "GET /wiki/api/v2/pages/3/restriction-state"
+	f.answer[state] = `{"state":"VIEW_RESTRICTED"}`
+	refused("seen", "page 3")
+	f.answer[state] = `{"state":"EDIT_RESTRICTED"}`
+	refused("edited", "page 3")
+	f.answer[state] = "403"
+	refused("not known", "page 3")
+	f.answer[state] = `{}`
+	refused("not known", "page 3")
+
+	// under the page that has the restriction, the copy has it too
+	f.answer["GET /wiki/api/v2/pages/3/ancestors"] = `{"results":[{"id":"1","type":"page"},{"id":"2","type":"folder"}]}`
+	f.call("copy_confluence_page", args{"page_id": "7", "parent_id": "3", "title": "Copy"})
+
+	f.answer["GET /wiki/api/v2/pages/7/ancestors"] = `{"results":[{"id":"4","type":"embed"}]}` // the API has no state for it
+	refused("not known", "embed 4")
+	f.answer["GET /wiki/api/v2/pages/7/ancestors"] = "403"
+	refused("not known")
+
+	a["wider_access"] = true
+	f.call("copy_confluence_page", a)
+	if len(f.calls) != 1 {
+		t.Errorf("%q", f.calls)
+	}
+	f.has(f.log.String(), `"wider_access":true`)
+	a["wider_access"] = "yes"
+	f.fails("copy_confluence_page", a, "true or false")
+	f.sent()
 }

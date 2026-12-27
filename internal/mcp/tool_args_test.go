@@ -21,10 +21,19 @@ func TestToolsRefuseAWrongFlag(t *testing.T) {
 		f.fails(tool, a, "must be true or false")
 		f.sent()
 	}
-	for _, to := range []any{-1, 0, "last"} {
+	for _, to := range []any{-1, 0, "last", 9.7, "9.7"} {
 		f.fails("compare_page_versions", args{"page_id": "7", "from": 1, "to": to}, "to must be a positive integer")
 		f.sent()
 	}
+}
+
+// An ID that is cut to a whole number would be the one of something else.
+func TestToolsRefuseAnIDThatIsNotWhole(t *testing.T) {
+	f := newFakeAPI(t, nil)
+	f.fails("bb_update_pr_comment", args{"pr_id": 9.7, "comment_id": 1, "message": "x"}, "pr_id must be a positive integer")
+	f.sent()
+	f.fails("bb_resolve_pr_comment", args{"pr_id": 9.0, "comment_id": 1.5}, "comment_id must be a positive integer")
+	f.sent()
 }
 
 // After a write whose answer was lost, the tool says that it may have been done.

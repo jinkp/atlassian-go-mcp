@@ -63,6 +63,7 @@ func addConfluenceAttachmentWriteTools(s *server.MCPServer, svc confluence.Servi
 			if err != nil {
 				return nil, err
 			}
+			fields["new_version"] = newVersion
 			f, err := files.Open(path)
 			if err != nil {
 				return nil, err

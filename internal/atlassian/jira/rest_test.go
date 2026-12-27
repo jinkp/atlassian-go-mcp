@@ -44,3 +44,16 @@ func TestUnauthorizedSaysWhy(t *testing.T) {
 		}
 	}
 }
+
+// Without it, an API can refuse a POST that has no body.
+func TestAPostWithoutBodyHasContentType(t *testing.T) {
+	svc := newJira(t, func(w http.ResponseWriter, r *http.Request) {
+		if got := r.Header.Get("Content-Type"); r.Method != http.MethodPost || r.ContentLength != 0 || got != "application/json" {
+			t.Errorf("%s with %d bytes and Content-Type %q", r.Method, r.ContentLength, got)
+		}
+		w.WriteHeader(http.StatusNoContent)
+	})
+	if err := svc.WatchIssue(context.Background(), "A-1"); err != nil {
+		t.Error(err)
+	}
+}

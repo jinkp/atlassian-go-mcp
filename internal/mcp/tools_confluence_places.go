@@ -27,13 +27,18 @@ func addConfluencePlaceTools(s *server.MCPServer, svc confluence.Service, log au
 			return svc.MovePage(ctx, r)
 		}))
 	s.AddTool(mcp.NewTool("copy_confluence_page",
-		mcp.WithDescription("Copy one Confluence page under another page, with its attachments, labels, properties, content of apps and restrictions. The pages below it are not copied, and Confluence does not say that it copies comments or versions. The copy also takes the restrictions of the pages above it. Requires ENABLE_WRITE=true."),
+		mcp.WithDescription("Copy one Confluence page under another page, with its attachments, labels, properties, content of apps and restrictions. The pages below it are not copied, and Confluence does not say that it copies comments or versions. The original may also be restricted by the pages above it, and the copy does not take that: if one of them has a restriction and is not above the copy too, or if that cannot be read, it is refused unless wider_access. The permissions of the space are not compared: in another space, other people may see the copy. Requires ENABLE_WRITE=true."),
 		mcp.WithString("page_id", mcp.Required(), mcp.Description("ID of the page to copy")),
 		mcp.WithString("parent_id", mcp.Required(), mcp.Description("ID of the page that the copy goes under")),
-		mcp.WithString("title", mcp.Required(), mcp.Description("Title of the copy. A space cannot have two pages with the same title"))),
+		mcp.WithString("title", mcp.Required(), mcp.Description("Title of the copy. A space cannot have two pages with the same title")),
+		mcp.WithBoolean("wider_access", mcp.Description("Accept that more people than now may see or edit the copy; the pages above are not looked at. Ask the user first (default false)"))),
 		writeTool(log, "copy_confluence_page", "confluence", func(ctx context.Context, req mcp.CallToolRequest, fields map[string]any) (any, error) {
 			page, parent, title := mcp.ParseString(req, "page_id", ""), mcp.ParseString(req, "parent_id", ""), mcp.ParseString(req, "title", "")
-			fields["page_id"], fields["parent_id"], fields["title"] = page, parent, title
-			return svc.CopyPage(ctx, page, parent, title)
+			wider, err := boolArg(req, "wider_access")
+			if err != nil {
+				return nil, err
+			}
+			fields["page_id"], fields["parent_id"], fields["title"], fields["wider_access"] = page, parent, title, wider
+			return svc.CopyPage(ctx, page, parent, title, wider)
 		}))
 }

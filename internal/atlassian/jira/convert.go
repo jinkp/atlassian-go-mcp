@@ -128,12 +128,15 @@ func (s *JiraService) ConvertIssue(ctx context.Context, r ConvertRequest) (*Conv
 	if err != nil {
 		return nil, err
 	}
+	if task.ID == "" {
+		return nil, unknown(errors.New("jira: the answer does not have the task that converts it"))
+	}
 	if err := s.waitForMove(ctx, task.ID); err != nil {
 		var failed moveFailed
 		if errors.As(err, &failed) {
 			return nil, err
 		}
-		return nil, unknown(err)
+		return nil, unknown(fmt.Errorf("%w (task %s of Jira)", err, task.ID))
 	}
 	return out, nil
 }
@@ -143,17 +146,17 @@ type moveFailed string
 
 func (e moveFailed) Error() string { return "jira: the issue was not converted: " + string(e) }
 
-// waitForMove waits until a bulk move of one issue ends.
+// waitForMove waits until a bulk move of one issue ends. A look that fails does not
+// end the wait.
 func (s *JiraService) waitForMove(ctx context.Context, id string) error {
+	var failure error // of the last look
 	for range convertLooks {
 		var task struct {
 			Status  string              `json:"status"`
 			Failed  map[string][]string `json:"failedAccessibleIssues"`
 			Invalid int                 `json:"invalidOrInaccessibleIssueCount"`
 		}
-		if err := s.call(ctx, http.MethodGet, "/rest/api/3/bulk/queue/"+url.PathEscape(id), nil, &task); err != nil {
-			return err
-		}
+		failure = s.call(ctx, http.MethodGet, "/rest/api/3/bulk/queue/"+url.PathEscape(id), nil, &task)
 		for _, why := range task.Failed {
 			return moveFailed(strings.Join(why, "; "))
 		}
@@ -171,6 +174,9 @@ func (s *JiraService) waitForMove(ctx context.Context, id string) error {
 			return ctx.Err()
 		case <-time.After(ConvertPoll):
 		}
+	}
+	if failure != nil {
+		return failure
 	}
 	return errors.New("jira: the task that converts it did not end in time")
 }

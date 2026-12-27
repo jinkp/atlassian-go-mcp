@@ -56,6 +56,7 @@ func TestConfluenceAddAttachment(t *testing.T) {
 	}
 	f.has(f.log.String(), "add_page_attachment", `"page_id":"7"`)
 	f.has(f.call("add_page_attachment", args{"page_id": "7", "path": path, "new_version": true}), `"version":4`)
+	f.has(f.log.String(), `"new_version":true`)
 	if !strings.HasPrefix(f.calls[0], "PUT ") {
 		t.Errorf("%q", f.calls)
 	}
