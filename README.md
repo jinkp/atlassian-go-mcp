@@ -3,7 +3,7 @@
 A Go platform that exposes Atlassian Cloud APIs via **three binaries**:
 
 - **`atlassian`** — CLI for humans (50+ commands)
-- **`atlassian-mcp`** — MCP server for AI agents (100 tools — Claude Code, OpenCode, Cursor, etc.)
+- **`atlassian-mcp`** — MCP server for AI agents (101 tools — Claude Code, OpenCode, Cursor, etc.)
 - **`atlassian-api`** — REST API server for dashboards and integrations (71 endpoints)
 
 ---
@@ -42,21 +42,21 @@ atlassian-mcp version --check
 | Binary | Location | Description |
 |--------|----------|-------------|
 | `atlassian.exe` | `~/.mcp/atlassian/` | CLI — 50+ commands |
-| `atlassian-mcp.exe` | `~/.mcp/atlassian/` | MCP server — 100 tools |
+| `atlassian-mcp.exe` | `~/.mcp/atlassian/` | MCP server — 101 tools |
 | `atlassian-api.exe` | `~/.mcp/atlassian/` | REST API — 71 endpoints |
 
 ### Selective module loading (MCP)
 
-By default the MCP server exposes 86 tools: all the modules except `confluence`. Use `--enable` to change it:
+By default the MCP server exposes 87 tools: all the modules except `confluence`. Use `--enable` to change it:
 
 ```powershell
-atlassian-mcp mcp --enable jira              # 23 tools (Jira only)
-atlassian-mcp mcp --enable jira-read         # 15 read-only tools
-atlassian-mcp mcp --enable jira,agile        # 31 tools
+atlassian-mcp mcp --enable jira              # 24 tools (Jira only)
+atlassian-mcp mcp --enable jira-read         # 16 read-only tools
+atlassian-mcp mcp --enable jira,agile        # 32 tools
 atlassian-mcp mcp --enable goals,metrics     # 10 tools
 atlassian-mcp mcp --enable bitbucket         # 31 tools (Bitbucket only)
 atlassian-mcp mcp --enable bitbucket-read    # 18 read-only tools
-atlassian-mcp mcp --enable all               # 100 tools (with Confluence)
+atlassian-mcp mcp --enable all               # 101 tools (with Confluence)
 ```
 
 Available modules: `jira`, `agile`, `goals`, `metrics`, `releases`, `projects`,
@@ -136,6 +136,7 @@ first, or all the granular ones.
 | `get_issue_worklogs` | `read:jira-work`, or `read:issue-worklog:jira`, `read:issue-worklog.property:jira`, `read:user:jira`, `read:group:jira`, `read:project-role:jira`, `read:avatar:jira` |
 | `get_project_components` | `read:jira-work`, or `read:project:jira`, `read:project.component:jira`, `read:user:jira`, `read:application-role:jira`, `read:avatar:jira`, `read:group:jira` |
 | `get_jira_statuses` | `read:jira-work`, or `read:status:jira`; with a project, also `read:issue-status:jira`, `read:issue-type:jira` |
+| `search_filters` | `read:jira-work`, or `read:filter:jira`, `read:jql:jira`, `read:project:jira`, `read:project-role:jira`, `read:user:jira`, `read:group:jira`, `read:application-role:jira`, `read:avatar:jira`, `read:issue-type-hierarchy:jira` |
 
 ### Local files
 
@@ -355,7 +356,7 @@ atlassian bitbucket pr open <id>        # open the PR in your browser
 
 ---
 
-## MCP Server — 100 Tools
+## MCP Server — 101 Tools
 
 ```bash
 # Start server
@@ -365,7 +366,7 @@ atlassian bitbucket pr open <id>        # open the PR in your browser
 ENABLE_WRITE=true ./atlassian-mcp mcp
 ```
 
-### Jira Read (15)
+### Jira Read (16)
 | Tool | Args | Description |
 |------|------|-------------|
 | `get_jira_issue` | `issue_key` (req) | Get issue by key |
@@ -383,6 +384,7 @@ ENABLE_WRITE=true ./atlassian-mcp mcp
 | `get_issue_worklogs` | `issue_key` (req); `max_results` (opt, default 50, at most 1000) | The last worklogs of an issue: who, how much, when and the comment, with their sum |
 | `get_project_components` | `project_key` (req) | The components of a project |
 | `get_jira_statuses` | `project_key` (opt) | The statuses of a project for each issue type, or the ones of all the active workflows |
+| `search_filters` | `name`, `mine`, `max_results` (opt, default 50, at most 100) | The saved filters, with their JQL; with `mine`, only your own and your favourites |
 
 ### Jira Write (8) — `ENABLE_WRITE=true`
 | Tool | Args | Description |
@@ -699,7 +701,7 @@ atlassian-go-mcp/
 │   │   ├── projects/            # list, get, search, update
 │   │   └── teams/               # list, get, members
 │   ├── mcp/
-│   │   └── main.go              # MCP stdio server (100 tools)
+│   │   └── main.go              # MCP stdio server (101 tools)
 │   └── api/
 │       └── main.go              # REST API server (71 endpoints)
 ├── internal/

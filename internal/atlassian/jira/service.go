@@ -45,6 +45,7 @@ type Service interface {
 	GetComponents(ctx context.Context, projectKey string) ([]Component, error)
 	GetStatuses(ctx context.Context) ([]Status, error)
 	GetProjectStatuses(ctx context.Context, projectKey string) ([]TypeStatuses, error)
+	SearchFilters(ctx context.Context, name string, mine bool, maxResults int) (*FilterList, error)
 	GetChangelog(ctx context.Context, key string, maxResults int) (changes []Change, total int, err error)
 }
 

@@ -42,3 +42,17 @@ func TestJiraStatuses(t *testing.T) {
 		t.Error(got)
 	}
 }
+
+func TestJiraFilters(t *testing.T) {
+	const path = "GET /rest/api/3/filter/search"
+	const one = `{"id":"7","name":"My bugs","jql":"type = Bug","owner":{"displayName":"Ana"},"favourite":true}`
+	f := newFakeAPI(t, map[string]string{
+		path:                        `{"isLast":false,"total":9,"values":[` + one + `]}`,
+		"GET /rest/api/3/filter/my": `[` + one + `,{"id":"8","name":"Others"}]`,
+	})
+	f.has(f.call("search_filters", args{"name": "bug"}), `{"id":"7","name":"My bugs","jql":"type = Bug","owner":"Ana","favourite":true}`, `"more_results":true`)
+	f.sent(path + "?expand=description%2Cfavourite%2Cjql%2Cowner&filterName=bug&isSubstringMatch=true&maxResults=50")
+	f.has(f.call("search_filters", args{"mine": true, "name": "BUG"}), `"filters":[{"id":"7"`, `"more_results":false`)
+	f.sent("GET /rest/api/3/filter/my?expand=description%2Cfavourite%2Cjql%2Cowner&includeFavourites=true")
+	f.has(f.call("search_filters", args{"mine": true, "max_results": 1}), `"more_results":true`)
+}

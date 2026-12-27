@@ -41,4 +41,12 @@ func addJiraReadTools(s *server.MCPServer, svc jira.Service) {
 			}
 			return svc.GetStatuses(ctx)
 		}))
+	s.AddTool(mcp.NewTool("search_filters",
+		mcp.WithDescription("List the saved filters of Jira, with the JQL that search_jira_issues takes. If more_results is true, there are others: give a name."),
+		mcp.WithString("name", mcp.Description("Part of the name (default: any)")),
+		mcp.WithBoolean("mine", mcp.Description("Only the ones of the owner of the token, and their favourites (default false)")),
+		mcp.WithNumber("max_results", mcp.Description("Most filters to return (default 50, at most 100)"))),
+		readTool(func(ctx context.Context, req mcp.CallToolRequest) (any, error) {
+			return svc.SearchFilters(ctx, mcp.ParseString(req, "name", ""), mcp.ParseBoolean(req, "mine", false), limitArg(req, 50, paging.PageSize))
+		}))
 }
