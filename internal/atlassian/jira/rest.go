@@ -13,8 +13,8 @@ import (
 	"github.com/jinkp/atlassian-go-mcp/internal/atlassian/client"
 )
 
-// call sends a request and decodes the JSON answer into out. The status must be
-// one of the 2xx.
+// call sends a request and decodes the JSON answer into out, if it is not nil. The
+// status must be one of the 2xx.
 func (s *JiraService) call(ctx context.Context, method, path string, in, out any) error {
 	var body io.Reader
 	if in != nil {
@@ -43,6 +43,9 @@ func (s *JiraService) send(req *http.Request, out any) error {
 	defer resp.Body.Close()
 	if err := statusError(resp); err != nil {
 		return err
+	}
+	if out == nil {
+		return nil
 	}
 	if err := json.NewDecoder(resp.Body).Decode(out); err != nil {
 		return fmt.Errorf("jira: decoding response: %w", err)

@@ -9,7 +9,6 @@ import (
 	"github.com/mark3labs/mcp-go/mcp"
 	"github.com/mark3labs/mcp-go/server"
 
-	"github.com/jinkp/atlassian-go-mcp/internal/audit"
 	"github.com/jinkp/atlassian-go-mcp/internal/atlassian/agile"
 	"github.com/jinkp/atlassian-go-mcp/internal/atlassian/bitbucket"
 	"github.com/jinkp/atlassian-go-mcp/internal/atlassian/client"
@@ -20,6 +19,7 @@ import (
 	"github.com/jinkp/atlassian-go-mcp/internal/atlassian/projects"
 	"github.com/jinkp/atlassian-go-mcp/internal/atlassian/releases"
 	"github.com/jinkp/atlassian-go-mcp/internal/atlassian/teams"
+	"github.com/jinkp/atlassian-go-mcp/internal/audit"
 	"github.com/jinkp/atlassian-go-mcp/internal/localfiles"
 	"github.com/jinkp/atlassian-go-mcp/internal/mcp/features"
 )
@@ -243,6 +243,7 @@ func NewAtlassianServer(svc jira.Service, agileSvc agile.AgileService, goalsSvc 
 			),
 			ToolGetIssueAttachment(svc, files),
 		)
+		addJiraPeopleTools(s, svc)
 	}
 
 	// --- JIRA WRITE (3 tools) ---

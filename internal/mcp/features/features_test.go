@@ -102,20 +102,20 @@ func TestParse(t *testing.T) {
 			if fs == nil {
 				t.Fatal("Parse returned nil")
 			}
-		if tc.wantAllModulesRW {
-			allMods := []string{"jira", "agile", "goals", "metrics", "releases", "projects", "teams", "bitbucket", "confluence"}
-			for _, mod := range allMods {
-				if !fs.IsEnabled(mod, false) {
-					t.Errorf("module %q: read not enabled, want enabled", mod)
+			if tc.wantAllModulesRW {
+				allMods := []string{"jira", "agile", "goals", "metrics", "releases", "projects", "teams", "bitbucket", "confluence"}
+				for _, mod := range allMods {
+					if !fs.IsEnabled(mod, false) {
+						t.Errorf("module %q: read not enabled, want enabled", mod)
+					}
+					if !fs.IsEnabled(mod, true) {
+						t.Errorf("module %q: write not enabled, want enabled", mod)
+					}
 				}
-				if !fs.IsEnabled(mod, true) {
-					t.Errorf("module %q: write not enabled, want enabled", mod)
-				}
+				return
 			}
-			return
-		}
-		// check exact module set
-		allMods := []string{"jira", "agile", "goals", "metrics", "releases", "projects", "teams", "bitbucket", "confluence"}
+			// check exact module set
+			allMods := []string{"jira", "agile", "goals", "metrics", "releases", "projects", "teams", "bitbucket", "confluence"}
 			for _, mod := range allMods {
 				wantLevel, wantPresent := tc.wantModules[mod]
 				gotRead := fs.IsEnabled(mod, false)
@@ -142,12 +142,12 @@ func TestParse(t *testing.T) {
 // TestIsEnabled covers F2.1–F2.10
 func TestIsEnabled(t *testing.T) {
 	tests := []struct {
-		name      string
-		parseStr  string
-		module    string
-		write     bool
-		want      bool
-		nilFS     bool
+		name     string
+		parseStr string
+		module   string
+		write    bool
+		want     bool
+		nilFS    bool
 	}{
 		{"F2.1 jira RW → read=true", "jira", "jira", false, true, false},
 		{"F2.2 jira RW → write=true", "jira", "jira", true, true, false},
@@ -184,8 +184,8 @@ func TestEnabledToolCount(t *testing.T) {
 	}{
 		{"F3.1 all → total", "all", TotalToolCount()},
 		{"F3.2 empty → total", "", TotalToolCount()},
-		{"F3.3 jira → 18", "jira", 18},
-		{"F3.4 jira-read → 10", "jira-read", 10},
+		{"F3.3 jira → 19", "jira", 19},
+		{"F3.4 jira-read → 11", "jira-read", 11},
 		{"F3.5 jira-write → 8", "jira-write", 8},
 		{"F3.6 agile → 8", "agile", 8},
 		{"F3.7 goals → 6", "goals", 6},
@@ -201,7 +201,7 @@ func TestEnabledToolCount(t *testing.T) {
 		{"F3.19 confluence-read → 8", "confluence-read", 8},
 		{"F3.20 confluence-write → 4", "confluence-write", 4},
 		{"F3.13 unknown → 0", "unknown", 0},
-		{"F3.14 jira,agile → 26", "jira,agile", 26},
+		{"F3.14 jira,agile → 27", "jira,agile", 27},
 	}
 
 	for _, tc := range tests {
@@ -242,10 +242,10 @@ func TestString(t *testing.T) {
 // TestDiagnostics covers the human-readable module summary.
 func TestDiagnostics(t *testing.T) {
 	tests := []struct {
-		name    string
-		input   string
-		nilFS   bool
-		want    string
+		name  string
+		input string
+		nilFS bool
+		want  string
 	}{
 		{
 			name:  "nil fs returns all modules enabled",
@@ -301,16 +301,16 @@ func TestDiagnostics(t *testing.T) {
 // TestTotalToolCount validates the exported total.
 func TestTotalToolCount(t *testing.T) {
 	got := TotalToolCount()
-	if got != 93 {
-		t.Errorf("TotalToolCount(): got %d, want 93", got)
+	if got != 94 {
+		t.Errorf("TotalToolCount(): got %d, want 94", got)
 	}
 }
 
 // TestParse_Triangulate: accumulated access levels
 func TestParse_Triangulate(t *testing.T) {
 	fs := Parse("jira-read,jira-write")
-	if got := fs.EnabledToolCount(); got != 18 {
-		t.Errorf("jira-read,jira-write EnabledToolCount: got %d, want 18", got)
+	if got := fs.EnabledToolCount(); got != 19 {
+		t.Errorf("jira-read,jira-write EnabledToolCount: got %d, want 19", got)
 	}
 	if !fs.IsEnabled("jira", false) {
 		t.Error("jira-read,jira-write: read should be enabled")

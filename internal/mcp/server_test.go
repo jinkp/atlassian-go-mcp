@@ -8,16 +8,16 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/jinkp/atlassian-go-mcp/internal/audit"
 	"github.com/jinkp/atlassian-go-mcp/internal/atlassian/agile"
 	"github.com/jinkp/atlassian-go-mcp/internal/atlassian/bitbucket"
 	confluence "github.com/jinkp/atlassian-go-mcp/internal/atlassian/confluence"
 	"github.com/jinkp/atlassian-go-mcp/internal/atlassian/goals"
-	mcpserver "github.com/jinkp/atlassian-go-mcp/internal/mcp"
-	"github.com/jinkp/atlassian-go-mcp/internal/mcp/features"
 	"github.com/jinkp/atlassian-go-mcp/internal/atlassian/projects"
 	"github.com/jinkp/atlassian-go-mcp/internal/atlassian/releases"
 	"github.com/jinkp/atlassian-go-mcp/internal/atlassian/teams"
+	"github.com/jinkp/atlassian-go-mcp/internal/audit"
+	mcpserver "github.com/jinkp/atlassian-go-mcp/internal/mcp"
+	"github.com/jinkp/atlassian-go-mcp/internal/mcp/features"
 )
 
 // --- TestConfigFromEnv ---
@@ -33,9 +33,9 @@ func TestConfigFromEnv(t *testing.T) {
 		{
 			name: "all vars present returns config",
 			envs: map[string]string{
-				"ATLASSIAN_BASE_URL":   "https://example.atlassian.net",
-				"ATLASSIAN_EMAIL":      "user@example.com",
-				"ATLASSIAN_TOKEN":  "token123",
+				"ATLASSIAN_BASE_URL": "https://example.atlassian.net",
+				"ATLASSIAN_EMAIL":    "user@example.com",
+				"ATLASSIAN_TOKEN":    "token123",
 			},
 			wantErr:     false,
 			wantBaseURL: "https://example.atlassian.net",
@@ -43,9 +43,9 @@ func TestConfigFromEnv(t *testing.T) {
 		{
 			name: "missing ATLASSIAN_BASE_URL returns error",
 			envs: map[string]string{
-				"ATLASSIAN_BASE_URL":  "",
-				"ATLASSIAN_EMAIL":     "user@example.com",
-				"ATLASSIAN_TOKEN": "token123",
+				"ATLASSIAN_BASE_URL": "",
+				"ATLASSIAN_EMAIL":    "user@example.com",
+				"ATLASSIAN_TOKEN":    "token123",
 			},
 			wantErr:    true,
 			wantErrMsg: "ATLASSIAN_BASE_URL",
@@ -53,9 +53,9 @@ func TestConfigFromEnv(t *testing.T) {
 		{
 			name: "missing ATLASSIAN_EMAIL returns error",
 			envs: map[string]string{
-				"ATLASSIAN_BASE_URL":  "https://example.atlassian.net",
-				"ATLASSIAN_EMAIL":     "",
-				"ATLASSIAN_TOKEN": "token123",
+				"ATLASSIAN_BASE_URL": "https://example.atlassian.net",
+				"ATLASSIAN_EMAIL":    "",
+				"ATLASSIAN_TOKEN":    "token123",
 			},
 			wantErr:    true,
 			wantErrMsg: "ATLASSIAN_EMAIL",
@@ -178,7 +178,7 @@ func TestLogStartupDiagnostics(t *testing.T) {
 				"[atlassian-mcp] version:",
 				"[atlassian-mcp] modules: jira(rw)",
 				"[atlassian-mcp] write guard: disabled (ENABLE_WRITE=)",
-				"[atlassian-mcp] tools: 18/" + total + " registered",
+				"[atlassian-mcp] tools: 19/" + total + " registered",
 			},
 		},
 		{
@@ -189,7 +189,7 @@ func TestLogStartupDiagnostics(t *testing.T) {
 				"[atlassian-mcp] version:",
 				"[atlassian-mcp] modules: jira(r)",
 				"[atlassian-mcp] write guard: enabled (ENABLE_WRITE=true)",
-				"[atlassian-mcp] tools: 10/" + total + " registered",
+				"[atlassian-mcp] tools: 11/" + total + " registered",
 			},
 		},
 	}
