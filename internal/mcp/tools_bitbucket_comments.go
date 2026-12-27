@@ -37,6 +37,24 @@ func addBitbucketCommentTools(s *server.MCPServer, svc bitbucket.BitbucketServic
 			}
 			return map[string]any{"pr_id": c.prID, "comment_id": c.id, "resolved": !reopen}, nil
 		}))
+
+	s.AddTool(mcp.NewTool("bb_update_pr_comment", repoArgs(
+		"Replace the whole text of a comment of a Bitbucket pull request. previous_message is the text that it had; show it to the user. Requires ENABLE_WRITE=true.",
+		prID, commentID, mcp.WithString("message", mcp.Required(), mcp.Description("The new text of the comment, complete (Markdown)")))...),
+		writeTool(log, "bb_update_pr_comment", "bitbucket", func(ctx context.Context, req mcp.CallToolRequest, fields map[string]any) (any, error) {
+			c, err := prCommentArgs(req, fields)
+			if err != nil {
+				return nil, err
+			}
+			before, now, err := svc.UpdatePRComment(ctx, c.workspace, c.repo, c.prID, c.id, mcp.ParseString(req, "message", ""))
+			if err != nil && before != nil {
+				err = &keepsError{err, "The text that the comment had before", before.Raw()}
+			}
+			if err != nil {
+				return nil, err
+			}
+			return map[string]any{"pr_id": c.prID, "comment_id": c.id, "message": now.Raw(), "previous_message": before.Raw()}, nil
+		}))
 }
 
 type prComment struct {

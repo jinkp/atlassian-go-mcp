@@ -1,6 +1,7 @@
 package mcpserver_test
 
 import (
+	"strings"
 	"testing"
 )
 
@@ -33,4 +34,26 @@ func TestBitbucketPRCommentsSayWhatIsResolved(t *testing.T) {
 	f := newFakeAPI(t, map[string]string{"GET " + prComments: `{"values":[
  {"id":9,"resolution":{"user":{"display_name":"Ana"},"created_on":"2026-12-01"},"inline":{"path":"a.go","to":4}},{"id":10,"parent":{"id":9}}]}`})
 	f.has(f.call("bb_pr_comments", args{"pr_id": 7}), `"resolution":{"user":{"display_name":"Ana"}`, `"inline":{"path":"a.go","to":4}`, `"parent":{"id":9}`)
+}
+
+func TestBitbucketUpdatePRComment(t *testing.T) {
+	path := prComments + "/9"
+	f := newFakeAPI(t, map[string]string{
+		"GET " + path: `{"id":9,"content":{"raw":"old **text**"}}`,
+		"PUT " + path: `{"id":9,"content":{"raw":"new"}}`,
+	})
+	f.has(f.call("bb_update_pr_comment", args{"pr_id": 7, "comment_id": 9, "message": "new"}), `"previous_message":"old **text**"`, `"message":"new"`)
+	f.sent("GET "+path, "PUT "+path+` {"content":{"raw":"new"}}`)
+	if strings.Contains(f.log.String(), "old") {
+		t.Errorf("log %s", f.log.String())
+	}
+	f.answer["PUT "+path] = "500"
+	f.fails("bb_update_pr_comment", args{"pr_id": 7, "comment_id": 9, "message": "new"}, "not known", "old **text**")
+	f.answer["PUT "+path] = `403 {"error":{"message":"not yours"}}`
+	f.fails("bb_update_pr_comment", args{"pr_id": 7, "comment_id": 9, "message": "new"}, "not yours")
+	f.answer["GET "+path] = `{"id":9,"deleted":true}`
+	f.fails("bb_update_pr_comment", args{"pr_id": 7, "comment_id": 9, "message": "new"}, "deleted")
+	f.sent("GET " + path)
+	f.fails("bb_update_pr_comment", args{"pr_id": 7, "comment_id": 9, "message": " "}, "empty")
+	f.sent()
 }
