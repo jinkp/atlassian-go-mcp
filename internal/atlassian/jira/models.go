@@ -23,7 +23,7 @@ var (
 	ErrUnauthorized = client.UnauthorizedError("unauthorized: check ATLASSIAN_EMAIL and ATLASSIAN_TOKEN")
 
 	// ErrRateLimit is returned on 429 after all retries are exhausted.
-	ErrRateLimit = errors.New("rate limited: too many requests")
+	ErrRateLimit = client.RateLimited("rate limited: too many requests")
 
 	// ErrInvalidJQL is returned on 400 with a JQL validation error.
 	ErrInvalidJQL = errors.New("invalid JQL expression")

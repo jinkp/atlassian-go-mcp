@@ -1,6 +1,7 @@
 package main_test
 
 import (
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -397,5 +398,35 @@ func TestAWriteThatWasNotSent(t *testing.T) {
 	c := &cli{t: t, home: t.TempDir(), bin: buildCLI(t, "-X "+addressVar+"=http://"+addr), env: []string{"BITBUCKET_USERNAME=ana", "BITBUCKET_API_TOKEN=" + fakeToken}}
 	if _, errOut, code := c.run("bitbucket", "pr", "merge", "7", "--workspace", "acme", "--repo", "shop"); code != 7 || strings.Contains(errOut, "not known") {
 		t.Errorf("exit %d, %q", code, errOut)
+	}
+}
+
+// A server that repeats the credential in its error does not make the CLI show
+// it (run checks the token), and what else it says stays.
+func TestBitbucketErrorsHideTheCredential(t *testing.T) {
+	c := newCLI(t)
+	basic := base64.StdEncoding.EncodeToString([]byte("ana:" + fakeToken))
+	for _, status := range []int{400, 401, 403, 500, 503} {
+		c.answer = reply(status, `{"error":{"message":"bad header Basic `+basic+` for ana:`+fakeToken+`, call us"}}`)
+		_, errOut, code := c.run("bitbucket", "pr", "get", "7", "--workspace", "acme", "--repo", "shop")
+		if code == 0 || strings.Contains(errOut, basic) || !strings.Contains(errOut, "***") || !strings.Contains(errOut, "call us") {
+			t.Errorf("%d: exit %d, %s", status, code, errOut)
+		}
+	}
+}
+
+// A wait that does not fit in the time of the request names the limit.
+func TestBitbucketRateLimitNamesTheWait(t *testing.T) {
+	c := newCLI(t)
+	c.answer = func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Retry-After", "3600")
+		w.WriteHeader(http.StatusTooManyRequests)
+	}
+	for _, args := range [][]string{{"pr", "get", "7"}, {"pr", "merge", "7", "--message", "m"}} {
+		start := time.Now()
+		_, errOut, code := c.run(append(append([]string{"bitbucket"}, args...), "--workspace", "acme", "--repo", "shop")...)
+		if code != 8 || !strings.Contains(errOut, "rate limited") || !strings.Contains(errOut, "Retry-After: 1h0m0s") || time.Since(start) > 10*time.Second {
+			t.Errorf("%v: exit %d after %s, %s", args, code, time.Since(start), errOut)
+		}
 	}
 }

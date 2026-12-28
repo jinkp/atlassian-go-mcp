@@ -28,7 +28,7 @@ var (
 	ErrUnauthorized = client.UnauthorizedError("confluence: unauthorized: check ATLASSIAN_EMAIL and ATLASSIAN_TOKEN")
 
 	// ErrRateLimit is returned on 429 after all retries are exhausted.
-	ErrRateLimit = errors.New("confluence: rate limited")
+	ErrRateLimit = client.RateLimited("confluence: rate limited")
 
 	// ErrConflict is returned on 409 — version conflict on page update.
 	ErrConflict = errors.New("confluence: version conflict")

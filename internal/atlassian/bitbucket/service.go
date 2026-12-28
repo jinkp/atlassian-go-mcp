@@ -40,7 +40,7 @@ var (
 	// ErrNotFound is returned when a requested resource does not exist (HTTP 404).
 	ErrNotFound = errors.New("bitbucket: resource not found")
 	// ErrRateLimit is returned on 429 after all retries are exhausted.
-	ErrRateLimit = errors.New("rate limited: too many requests")
+	ErrRateLimit = client.RateLimited("rate limited: too many requests")
 )
 
 // BitbucketService defines read operations against the Bitbucket Cloud REST API v2.0.

@@ -197,13 +197,11 @@ func TestRetryDoesNotOutlastTheRequest(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 	defer cancel()
 	req, _ := http.NewRequestWithContext(ctx, http.MethodGet, s.URL, nil)
-	resp, err := c.Do(req)
-	if err != nil {
-		t.Fatalf("want the 429, got %v", err)
-	}
-	defer resp.Body.Close()
-	if b, _ := io.ReadAll(resp.Body); resp.StatusCode != http.StatusTooManyRequests || string(b) != "slow down" || time.Since(start) > time.Second {
-		t.Errorf("status %d %q after %s", resp.StatusCode, b, time.Since(start))
+	_, err = c.Do(req)
+	var limit *RateLimitError
+	if !errors.As(err, &limit) || !errors.Is(err, RateLimited("of any service")) || MayBeDone(err, RateLimited("of any service")) ||
+		!strings.Contains(err.Error(), "rate limited") || !strings.Contains(err.Error(), "Retry-After: 4s") || strings.Contains(err.Error(), s.URL) || time.Since(start) > time.Second {
+		t.Errorf("%v after %s", err, time.Since(start))
 	}
 
 	ctx, cancel = context.WithCancel(context.Background())

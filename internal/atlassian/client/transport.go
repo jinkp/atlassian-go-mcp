@@ -89,7 +89,7 @@ func (t *IdempotencyTransport) RoundTrip(r *http.Request) (*http.Response, error
 // (Too Many Requests) with exponential backoff. It respects the Retry-After
 // response header when present. It does NOT retry on any other 4xx or 5xx codes.
 // The wait ends with the context of the request; when it would last longer than
-// its deadline, the 429 is returned at once.
+// its deadline, a RateLimitError is returned at once.
 type RetryTransport struct {
 	Transport  http.RoundTripper // inner transport; defaults to http.DefaultTransport if nil
 	MaxRetries int               // number of retries (not counting the initial attempt)
@@ -158,13 +158,15 @@ func (t *RetryTransport) RoundTrip(r *http.Request) (*http.Response, error) {
 
 		// 429: check for Retry-After header before using exponential backoff.
 		if attempt < t.MaxRetries {
+			asked := false
 			if ra := resp.Header.Get("Retry-After"); ra != "" {
 				if secs, parseErr := strconv.Atoi(ra); parseErr == nil {
-					delay = time.Duration(secs) * time.Second
+					delay, asked = time.Duration(secs)*time.Second, true
 				}
 			}
 			if deadline, ok := r.Context().Deadline(); ok && time.Until(deadline) < delay {
-				return resp, nil
+				resp.Body.Close()
+				return nil, &RateLimitError{Wait: delay, Asked: asked}
 			}
 			// Drain and close the 429 body before retrying.
 			resp.Body.Close()

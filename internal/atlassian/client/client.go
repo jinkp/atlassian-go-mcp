@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"regexp"
 	"time"
 )
 
@@ -39,6 +40,7 @@ type Client struct {
 	httpClient *http.Client
 	maxRetries int
 	timeout    time.Duration
+	secret     *regexp.Regexp // the credential, to hide it in errors; nil is nothing
 	before     func(context.Context) error // what must be right before a request; nil is nothing
 }
 
@@ -79,6 +81,7 @@ func NewClient(cfg Config) (*Client, error) {
 	return &Client{
 		cfg:     cfg,
 		baseURL: cfg.BaseURL,
+		secret:  secretPattern(cfg),
 		httpClient: &http.Client{
 			Transport:     retry,
 			Timeout:       timeout,
@@ -99,7 +102,8 @@ func (c *Client) ForBaseURL(baseURL string) (*Client, error) {
 }
 
 // Do executes an HTTP request using the underlying http.Client. A refused
-// redirect is a *RedirectError.
+// redirect is a *RedirectError, and a 429 that cannot be waited for a
+// *RateLimitError. The text of an error never has the credential.
 func (c *Client) Do(req *http.Request) (*http.Response, error) {
 	if c.before != nil {
 		if err := c.before(req.Context()); err != nil {
@@ -117,6 +121,13 @@ func (c *Client) Do(req *http.Request) (*http.Response, error) {
 	var refused *RedirectError
 	if errors.As(err, &refused) {
 		return nil, refused // without the *url.Error, which prints the query string
+	}
+	var limit *RateLimitError
+	if errors.As(err, &limit) {
+		return nil, limit
+	}
+	if err == nil {
+		c.hideSecret(resp)
 	}
 	return resp, err
 }
