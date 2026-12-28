@@ -15,8 +15,11 @@ import (
 	"github.com/jinkp/atlassian-go-mcp/internal/atlassian/client"
 )
 
-// CloudBaseURL is the Bitbucket Cloud REST API v2.0 base URL.
-const CloudBaseURL = "https://api.bitbucket.org/2.0"
+// CloudBaseURL is the Bitbucket Cloud REST API v2.0 base URL. It is a variable
+// only for tests that build a binary for a fake server (go build -ldflags "-X
+// <this package>.CloudBaseURL=http://127.0.0.1:<port>"). Never read it from the
+// environment or a file: whoever chose it would get the token.
+var CloudBaseURL = "https://api.bitbucket.org/2.0"
 
 const staleDefaultDays = 30
 
@@ -24,6 +27,10 @@ const staleDefaultDays = 30
 var (
 	// ErrUnauthorized is returned on 401/403 — bad credentials or insufficient permissions.
 	ErrUnauthorized = errors.New("unauthorized: check BITBUCKET_USERNAME and BITBUCKET_API_TOKEN")
+	// ErrForbidden is the ErrUnauthorized of a 403: the token is good, but it may not do this.
+	ErrForbidden = errors.New("forbidden")
+	// ErrUnknownResult is a write that Bitbucket may have done: its answer was lost.
+	ErrUnknownResult = errors.New("the result is not known, Bitbucket may have done it: look before you try again")
 	// ErrNotFound is returned when a requested resource does not exist (HTTP 404).
 	ErrNotFound = errors.New("bitbucket: resource not found")
 	// ErrRateLimit is returned on 429 after all retries are exhausted.
@@ -34,7 +41,11 @@ var (
 type BitbucketService interface {
 	ListRepositories(ctx context.Context, workspace string) ([]Repository, error)
 	ListPullRequests(ctx context.Context, workspace, repo, state string) ([]PullRequest, error)
+	SearchPullRequests(ctx context.Context, workspace, repo string, states []string, query string) ([]PullRequest, error)
 	GetPullRequest(ctx context.Context, workspace, repo string, id int) (*PullRequest, error)
+	ListPRTasks(ctx context.Context, workspace, repo string, id int) ([]PullRequestTask, error)
+	ListPRActivity(ctx context.Context, workspace, repo string, id int) ([]Activity, error)
+	CurrentUser(ctx context.Context) (*Account, error)
 	ListPRComments(ctx context.Context, workspace, repo string, id int) ([]PullRequestComment, error)
 	ListPRCommits(ctx context.Context, workspace, repo string, id int) ([]Commit, error)
 	ListPRFiles(ctx context.Context, workspace, repo string, id int) ([]PullRequestDiffstat, error)
@@ -165,13 +176,31 @@ func statusError(resp *http.Response) error {
 	}
 }
 
+// getPage reads one page. An answer without "values" is not an empty page: it
+// would cut the list without saying so.
+func getPage[T any](ctx context.Context, s *BitbucketCloudService, path string) (*paginatedResponse[T], error) {
+	var page paginatedResponse[T]
+	if err := s.getJSON(ctx, path, &page); err != nil {
+		return nil, err
+	}
+	if page.Values == nil {
+		return nil, errors.New("bitbucket: a page of the answer has no values: the list is not complete")
+	}
+	return &page, nil
+}
+
 // paginate follows Bitbucket "next" links and accumulates all values.
 func paginate[T any](ctx context.Context, s *BitbucketCloudService, path string) ([]T, error) {
 	var values []T
 	current := path
+	seen := map[string]bool{}
 	for current != "" {
-		var page paginatedResponse[T]
-		if err := s.getJSON(ctx, current, &page); err != nil {
+		if seen[current] {
+			return nil, errors.New("bitbucket: the pages of the answer repeat: the list is not complete")
+		}
+		seen[current] = true
+		page, err := getPage[T](ctx, s, current)
+		if err != nil {
 			return nil, err
 		}
 		values = append(values, page.Values...)
@@ -188,8 +217,8 @@ func paginate[T any](ctx context.Context, s *BitbucketCloudService, path string)
 func paginateUpTo[T any](ctx context.Context, s *BitbucketCloudService, path string, limit int) ([]T, bool, error) {
 	values := []T{}
 	for path != "" && len(values) < limit {
-		var page paginatedResponse[T]
-		if err := s.getJSON(ctx, path, &page); err != nil {
+		page, err := getPage[T](ctx, s, path)
+		if err != nil {
 			return nil, false, err
 		}
 		values = append(values, page.Values...)
@@ -217,15 +246,66 @@ func (s *BitbucketCloudService) ListMyPullRequests(ctx context.Context, workspac
 	default:
 		return nil, false, fmt.Errorf("bitbucket: state must be OPEN, MERGED, DECLINED or SUPERSEDED")
 	}
-	var me Account
-	if err := s.getJSON(ctx, "/user", &me); err != nil {
-		return nil, false, fmt.Errorf("reading who you are (scope read:user:bitbucket): %w", err)
+	me, err := s.CurrentUser(ctx)
+	if err != nil {
+		return nil, false, err
 	}
 	path := fmt.Sprintf("/workspaces/%s/pullrequests/%s", url.PathEscape(workspace), url.PathEscape(me.UUID))
 	if state != "" {
 		path += "?state=" + state
 	}
 	return paginateUpTo[PullRequest](ctx, s, path, maxResults)
+}
+
+// CurrentUser is the owner of the token.
+func (s *BitbucketCloudService) CurrentUser(ctx context.Context) (*Account, error) {
+	var me Account
+	if err := s.getJSON(ctx, "/user", &me); err != nil {
+		return nil, fmt.Errorf("reading who you are (scope read:user:bitbucket): %w", err)
+	}
+	if me.UUID == "" {
+		return nil, errors.New("bitbucket: the answer does not say who you are")
+	}
+	return &me, nil
+}
+
+// SearchPullRequests lists the pull requests of a repository in any of the states
+// (none: the open ones) that match query, in the language of Bitbucket:
+// source.branch.name ~ "ABC-1".
+func (s *BitbucketCloudService) SearchPullRequests(ctx context.Context, workspace, repo string, states []string, query string) ([]PullRequest, error) {
+	q := url.Values{}
+	for _, state := range states {
+		state = strings.ToUpper(strings.TrimSpace(state))
+		switch state {
+		case "OPEN", "MERGED", "DECLINED", "SUPERSEDED":
+			q.Add("state", state)
+		default:
+			return nil, fmt.Errorf("bitbucket: state must be OPEN, MERGED, DECLINED or SUPERSEDED, got %q", state)
+		}
+	}
+	if query = strings.TrimSpace(query); query != "" {
+		q.Set("q", query)
+	}
+	path := repoPath(workspace, repo) + "/pullrequests"
+	if len(q) > 0 {
+		path += "?" + q.Encode()
+	}
+	return paginate[PullRequest](ctx, s, path)
+}
+
+// ListPRTasks lists the tasks of a pull request.
+func (s *BitbucketCloudService) ListPRTasks(ctx context.Context, workspace, repo string, id int) ([]PullRequestTask, error) {
+	return paginate[PullRequestTask](ctx, s, fmt.Sprintf("%s/pullrequests/%d/tasks?pagelen=100", repoPath(workspace, repo), id))
+}
+
+// Activity is an entry of the log of a pull request, as Bitbucket gives it. Its
+// key says what it is: update, approval, changes_requested, comment, or one that
+// this version does not know.
+type Activity map[string]any
+
+// ListPRActivity lists the log of a pull request, in the order of Bitbucket.
+func (s *BitbucketCloudService) ListPRActivity(ctx context.Context, workspace, repo string, id int) ([]Activity, error) {
+	return paginate[Activity](ctx, s, fmt.Sprintf("%s/pullrequests/%d/activity", repoPath(workspace, repo), id))
 }
 
 // ListPullRequests lists pull requests for a repository, optionally filtered by state.
@@ -384,12 +464,12 @@ func (s *BitbucketCloudService) sendJSON(ctx context.Context, method, path strin
 
 	resp, err := s.doer.Do(req)
 	if err != nil {
-		return fmt.Errorf("bitbucket: request failed: %w", err)
+		return unknownResult(fmt.Errorf("bitbucket: request failed: %w", err))
 	}
 	defer resp.Body.Close()
 
 	if err := statusError(resp); err != nil {
-		return err
+		return unknownResult(err)
 	}
 	if out == nil || resp.StatusCode == http.StatusNoContent {
 		_, _ = io.Copy(io.Discard, resp.Body)
@@ -399,7 +479,7 @@ func (s *BitbucketCloudService) sendJSON(ctx context.Context, method, path strin
 		if errors.Is(err, io.EOF) {
 			return nil
 		}
-		return fmt.Errorf("bitbucket: decoding response: %w", err)
+		return unknownResult(fmt.Errorf("bitbucket: decoding response: %w", err))
 	}
 	return nil
 }
@@ -533,6 +613,13 @@ func (s *BitbucketCloudService) MergePullRequest(ctx context.Context, workspace,
 	var pr PullRequest
 	if err := s.sendJSON(ctx, http.MethodPost, fmt.Sprintf("/repositories/%s/%s/pullrequests/%d/merge", workspace, repo, id), payload, &pr); err != nil {
 		return nil, err
+	}
+	if pr.ID == 0 { // 202: it went to the merge queue, and the answer has no pull request
+		queued, err := s.GetPullRequest(ctx, workspace, repo, id)
+		if err != nil {
+			return nil, fmt.Errorf("%w: Bitbucket accepted the merge, and reading the pull request failed: %w", ErrUnknownResult, err)
+		}
+		return queued, nil
 	}
 	return &pr, nil
 }

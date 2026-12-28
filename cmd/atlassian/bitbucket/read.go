@@ -103,7 +103,8 @@ func newPipelineListCmd(svc bitbucket.BitbucketService) *cobra.Command {
 func newPRListCmd(svc bitbucket.BitbucketService) *cobra.Command {
 	var (
 		outputFormat string
-		state        string
+		states       []string
+		query        string
 	)
 	cmd := &cobra.Command{
 		Use:   "list",
@@ -113,7 +114,7 @@ func newPRListCmd(svc bitbucket.BitbucketService) *cobra.Command {
 			if err != nil {
 				fail(err)
 			}
-			prs, err := svc.ListPullRequests(context.Background(), ws, repo, state)
+			prs, err := svc.SearchPullRequests(context.Background(), ws, repo, states, query)
 			if err != nil {
 				fail(err)
 			}
@@ -121,7 +122,8 @@ func newPRListCmd(svc bitbucket.BitbucketService) *cobra.Command {
 			return nil
 		},
 	}
-	cmd.Flags().StringVar(&state, "state", "", "PR state filter: OPEN, MERGED, DECLINED, SUPERSEDED (default OPEN)")
+	cmd.Flags().StringSliceVar(&states, "state", nil, "PR state filter: OPEN, MERGED, DECLINED, SUPERSEDED; repeat it for several (default OPEN)")
+	cmd.Flags().StringVar(&query, "query", "", `Filter in the query language of Bitbucket: 'source.branch.name ~ "ABC-1"'`)
 	outputFlag(cmd, &outputFormat)
 	return cmd
 }
@@ -167,6 +169,41 @@ func newPRCommentsCmd(svc bitbucket.BitbucketService) *cobra.Command {
 		func(ctx context.Context, ws, repo string, id int) (any, error) {
 			return svc.ListPRComments(ctx, ws, repo, id)
 		})
+}
+
+func newPRActivityCmd(svc bitbucket.BitbucketService) *cobra.Command {
+	return prReadIDCmd(svc, "activity <pr-id>", "List the log of a pull request: updates, approvals, change requests, comments",
+		func(ctx context.Context, ws, repo string, id int) (any, error) {
+			return svc.ListPRActivity(ctx, ws, repo, id)
+		})
+}
+
+func newPRTaskListCmd(svc bitbucket.BitbucketService) *cobra.Command {
+	return prReadIDCmd(svc, "list <pr-id>", "List the tasks of a pull request",
+		func(ctx context.Context, ws, repo string, id int) (any, error) {
+			return svc.ListPRTasks(ctx, ws, repo, id)
+		})
+}
+
+// newWhoamiCmd says who the owner of the token is: it is also the way to know
+// that the credentials work.
+func newWhoamiCmd(svc bitbucket.BitbucketService) *cobra.Command {
+	var outputFormat string
+	cmd := &cobra.Command{
+		Use:   "whoami",
+		Short: "Show the user of the configured credentials (scope read:user:bitbucket)",
+		Args:  cobra.NoArgs,
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			me, err := svc.CurrentUser(context.Background())
+			if err != nil {
+				fail(err)
+			}
+			emit(cmd, outputFormat, me)
+			return nil
+		},
+	}
+	outputFlag(cmd, &outputFormat)
+	return cmd
 }
 
 func newPRCommitsCmd(svc bitbucket.BitbucketService) *cobra.Command {

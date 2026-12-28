@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net"
 	"net/http"
 	"net/url"
 	"strings"
@@ -59,12 +60,25 @@ func (s *BitbucketCloudService) UpdatePRComment(ctx context.Context, workspace, 
 	if !mayBeDone(err) {
 		return nil, nil, err
 	}
-	return before, nil, fmt.Errorf("the result is not known, Bitbucket may have saved the edit: read the comment before trying again: %w", err)
+	return before, nil, err
 }
 
 // mayBeDone says whether a write that failed with err may have been done.
 func mayBeDone(err error) bool {
-	return client.MayBeDone(err, ErrNotFound, ErrUnauthorized, ErrRateLimit)
+	return errors.Is(err, ErrUnknownResult)
+}
+
+// unknownResult marks the error of a write that may have been done: the answer
+// was lost or it is not a clear refusal.
+func unknownResult(err error) error {
+	var dial *net.OpError
+	if err == nil || errors.As(err, &dial) && dial.Op == "dial" { // it was not sent
+		return err
+	}
+	if !client.MayBeDone(err, ErrNotFound, ErrUnauthorized, ErrRateLimit) {
+		return err
+	}
+	return fmt.Errorf("%w: %w", ErrUnknownResult, err)
 }
 
 // Raw is the text of a comment as it was typed.

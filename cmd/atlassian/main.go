@@ -27,14 +27,52 @@ import (
 	teamssvc "github.com/jinkp/atlassian-go-mcp/internal/atlassian/teams"
 	"github.com/jinkp/atlassian-go-mcp/internal/audit"
 	"github.com/jinkp/atlassian-go-mcp/internal/envstore"
+	"github.com/jinkp/atlassian-go-mcp/internal/output"
 	"github.com/spf13/cobra"
 )
 
+// version is set by the release (-ldflags "-X main.version=<v>").
+var version = "dev"
+
 func main() {
-	root := buildRootCmd()
+	var root *cobra.Command
+	if len(os.Args) > 1 && os.Args[1] == "version" {
+		// without the credentials: a program asks for the version before it uses them
+		root = &cobra.Command{Use: "atlassian"}
+		root.AddCommand(newVersionCmd())
+	} else {
+		root = buildRootCmd()
+	}
 	if err := root.Execute(); err != nil {
 		os.Exit(1)
 	}
+}
+
+func newVersionCmd() *cobra.Command {
+	var format string
+	cmd := &cobra.Command{
+		Use:   "version",
+		Short: "Show the version; it needs no credentials and no network",
+		Args:  cobra.NoArgs,
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			if format == "table" {
+				fmt.Fprintln(cmd.OutOrStdout(), version)
+				return nil
+			}
+			formatter, err := output.NewFormatter(format)
+			if err != nil {
+				return err
+			}
+			data, err := formatter.Format(map[string]string{"version": version})
+			if err != nil {
+				return err
+			}
+			fmt.Fprintln(cmd.OutOrStdout(), string(data))
+			return nil
+		},
+	}
+	cmd.Flags().StringVarP(&format, "output", "o", "table", "Output format: table, json, yaml")
+	return cmd
 }
 
 func buildRootCmd() *cobra.Command {
@@ -117,6 +155,8 @@ func buildRootCmd() *cobra.Command {
 	if confluenceSvc == nil {
 		confluenceSvc = &nilConfluenceService{}
 	}
+
+	root.AddCommand(newVersionCmd())
 
 	// Jira subgroup
 	jiraRoot := jira.NewJiraCmd()

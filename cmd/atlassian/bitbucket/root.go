@@ -5,10 +5,14 @@ package bitbucket
 import (
 	"errors"
 	"fmt"
+	"io"
+	"net"
+	"net/http"
 	"os"
 	"strconv"
 
 	"github.com/jinkp/atlassian-go-mcp/internal/atlassian/bitbucket"
+	"github.com/jinkp/atlassian-go-mcp/internal/atlassian/client"
 	"github.com/jinkp/atlassian-go-mcp/internal/audit"
 	"github.com/jinkp/atlassian-go-mcp/internal/output"
 	"github.com/spf13/cobra"
@@ -29,6 +33,7 @@ func NewBitbucketCmd() *cobra.Command {
 
 // RegisterCommands attaches all Bitbucket sub-commands to root.
 func RegisterCommands(root *cobra.Command, svc bitbucket.BitbucketService, auditLog audit.Logger, dryRun bool) {
+	root.AddCommand(newWhoamiCmd(svc))
 	root.AddCommand(newReposCmd(svc))
 	root.AddCommand(newBranchesCmd(svc))
 	root.AddCommand(newStaleBranchesCmd(svc))
@@ -50,6 +55,7 @@ func RegisterCommands(root *cobra.Command, svc bitbucket.BitbucketService, audit
 	pr.AddCommand(newPRListCmd(svc))
 	pr.AddCommand(newPRGetCmd(svc))
 	pr.AddCommand(newPRCommentsCmd(svc))
+	pr.AddCommand(newPRActivityCmd(svc))
 	pr.AddCommand(newPRCommitsCmd(svc))
 	pr.AddCommand(newPRFilesCmd(svc))
 	pr.AddCommand(newPRDiffCmd(svc))
@@ -70,6 +76,7 @@ func RegisterCommands(root *cobra.Command, svc bitbucket.BitbucketService, audit
 		Use:   "task",
 		Short: "Pull request task operations",
 	}
+	task.AddCommand(newPRTaskListCmd(svc))
 	task.AddCommand(newPRTaskCreateCmd(svc, auditLog, dryRun))
 	task.AddCommand(newPRTaskResolveCmd(svc, auditLog, dryRun))
 	pr.AddCommand(task)
@@ -139,18 +146,29 @@ func fail(err error) {
 	os.Exit(bitbucketExitCode(err))
 }
 
-// bitbucketExitCode maps sentinel errors to POSIX-style exit codes.
+// bitbucketExitCode maps an error to the exit code that README.md documents: a
+// program that runs the CLI decides with it.
 func bitbucketExitCode(err error) int {
 	if err == nil {
 		return 0
 	}
+	var status *client.StatusError
+	var network net.Error // there was no answer, or it was cut
 	switch {
+	case errors.Is(err, bitbucket.ErrUnknownResult):
+		return 9
 	case errors.Is(err, bitbucket.ErrNotFound):
 		return 3
+	case errors.Is(err, bitbucket.ErrForbidden):
+		return 5
 	case errors.Is(err, bitbucket.ErrUnauthorized):
-		return 2
+		return 4
 	case errors.Is(err, bitbucket.ErrRateLimit):
-		return 2
+		return 8
+	case errors.As(err, &status) && status.Code == http.StatusConflict:
+		return 6
+	case errors.As(err, &network), errors.Is(err, io.ErrUnexpectedEOF):
+		return 7
 	default:
 		return 2
 	}

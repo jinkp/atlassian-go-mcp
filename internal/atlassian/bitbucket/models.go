@@ -64,6 +64,7 @@ type PullRequest struct {
 // PullRequestEndpoint is the source/destination branch of a PR.
 type PullRequestEndpoint struct {
 	Branch     PullRequestBranch     `json:"branch"`
+	Commit     *CommitRef            `json:"commit,omitempty"` // Bitbucket gives 12 digits
 	Repository PullRequestRepository `json:"repository,omitempty"`
 }
 
@@ -179,9 +180,10 @@ type PullRequestComment struct {
 	ID        int                        `json:"id"`
 	CreatedOn string                     `json:"created_on"`
 	UpdatedOn string                     `json:"updated_on,omitempty"`
-	User      *PullRequestCommentUser    `json:"user,omitempty"`
+	User      *Account                   `json:"user,omitempty"`
 	Content   *PullRequestCommentContent `json:"content,omitempty"`
 	Deleted   bool                       `json:"deleted,omitempty"`
+	Pending   bool                       `json:"pending,omitempty"` // of a review that is not sent
 
 	Resolution *CommentResolution `json:"resolution,omitempty"` // nil: it is open
 	Parent     *CommentRef        `json:"parent,omitempty"`     // of an answer
@@ -205,11 +207,6 @@ type CommentInline struct {
 	Path string `json:"path"`
 	From *int   `json:"from,omitempty"`
 	To   *int   `json:"to,omitempty"`
-}
-
-// PullRequestCommentUser is the author of a PR comment.
-type PullRequestCommentUser struct {
-	DisplayName string `json:"display_name,omitempty"`
 }
 
 // PullRequestCommentContent is the body of a PR comment.
@@ -253,6 +250,7 @@ type PullRequestTask struct {
 	State      string                  `json:"state,omitempty"`
 	Content    *PullRequestTaskContent `json:"content,omitempty"`
 	Creator    *Account                `json:"creator,omitempty"`
+	Comment    *CommentRef             `json:"comment,omitempty"` // the one it was made from
 	Assignee   *Account                `json:"assignee,omitempty"`
 	CreatedOn  string                  `json:"created_on,omitempty"`
 	UpdatedOn  string                  `json:"updated_on,omitempty"`

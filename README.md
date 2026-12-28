@@ -249,6 +249,22 @@ CLI for humans MCP for agents REST API
 | `2` | Auth / API error |
 | `3` | Not found |
 
+The `bitbucket` commands tell more of them apart:
+
+| Code | Meaning |
+|------|---------|
+| `2` | Any other refusal or error of the API (400, 5xx on a read) |
+| `3` | Not found (404) |
+| `4` | The credentials are not valid (401) |
+| `5` | No permission: the token lacks a scope, or the user the access (403) |
+| `6` | Conflict (409) |
+| `7` | No answer: network, or more than 30 seconds. A write was not sent |
+| `8` | Rate limited (429) after the retries: nothing was done |
+| `9` | A write whose result is not known: Bitbucket may have done it. Look before you try again |
+
+Errors go to stderr as `error: <text>`; stderr also has one JSON line of audit for
+each write. stdout is only the result. A list is complete or the command fails.
+
 ---
 
 ### Jira
@@ -342,21 +358,27 @@ atlassian teams members <team-id> [--max-results 50]
 # --workspace / --repo default to BITBUCKET_WORKSPACE / BITBUCKET_REPO
 
 # Read
+atlassian version [-o json]              # no credentials, no network
+atlassian bitbucket whoami               # the user of the credentials: also says if they work
 atlassian bitbucket repos [--workspace <ws>]
 atlassian bitbucket branches | stale-branches [--days 30]
 atlassian bitbucket pipeline list
-atlassian bitbucket pr list [--state OPEN]
-atlassian bitbucket pr get|comments|commits|files|diff|checks|reviewers <id>
+atlassian bitbucket pr list [--state OPEN --state MERGED] [--query 'source.branch.name ~ "ABC-1"']
+atlassian bitbucket pr get|comments|activity|commits|files|diff|checks|reviewers <id>
+atlassian bitbucket pr task list <id>
 
 # Write
-atlassian bitbucket pr create --title <t> --source <branch> --dest <branch>
-atlassian bitbucket pr comment <id> --body <text>
+atlassian bitbucket pr create --title <t> --source <branch> --destination <branch>
+atlassian bitbucket pr comment <id> --message <text>
 atlassian bitbucket pr update <id> [--title ... --description ...]
 atlassian bitbucket pr approve|decline <id>
 atlassian bitbucket pr merge <id> [--strategy merge_commit|squash|fast_forward] [--message <m>]
-atlassian bitbucket pr task add <id> --body <text>
-atlassian bitbucket pr task resolve <id> <taskId>
+atlassian bitbucket pr task create <id> --message <text>
+atlassian bitbucket pr task resolve <id> --task <taskId>
 atlassian bitbucket pipeline run --branch <branch>
+
+# The commits of a pull request come with 12 digits, as Bitbucket gives them.
+# ENABLE_WRITE is only for the MCP server: the CLI writes when you run a write command.
 
 # Local-only convenience (not exposed via MCP/REST)
 atlassian bitbucket pr checkout <id>    # git fetch + checkout the PR branch

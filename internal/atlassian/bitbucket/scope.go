@@ -10,9 +10,23 @@ import (
 	"github.com/jinkp/atlassian-go-mcp/internal/atlassian/client"
 )
 
+// refusedError is an ErrUnauthorized that says whether it was a 401 or a 403.
+type refusedError struct {
+	error
+	forbidden bool
+}
+
+func (e *refusedError) Unwrap() error { return e.error }
+
+func (e *refusedError) Is(target error) bool { return target == ErrForbidden && e.forbidden }
+
 // unauthorized is ErrUnauthorized with what Bitbucket says about it: a token
 // without a scope gets the ones that the call needs.
 func unauthorized(resp *http.Response) error {
+	return &refusedError{refusal(resp), resp.StatusCode == http.StatusForbidden}
+}
+
+func refusal(resp *http.Response) error {
 	var body struct {
 		Error struct {
 			Message string          `json:"message"`
