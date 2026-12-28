@@ -102,6 +102,7 @@ go test ./...
 | `ATLASSIAN_BASE_URL` | Yes | `https://your-org.atlassian.net` |
 | `ATLASSIAN_EMAIL` | Yes | Your Atlassian account email |
 | `ATLASSIAN_TOKEN` | Yes | Jira API token from id.atlassian.com |
+| `ATLASSIAN_CLOUD_ID` | For a token with scopes | ID of your site: open `https://your-org.atlassian.net/_edge/tenant_info` and copy `cloudId` |
 | `ATLASSIAN_ORG_ID` | For Teams | Organization UUID (required for `teams` commands) |
 | `BITBUCKET_USERNAME` | For Bitbucket | Bitbucket account (usually your Atlassian email) |
 | `BITBUCKET_API_TOKEN` | For Bitbucket | API token from id.atlassian.com |
@@ -111,6 +112,17 @@ go test ./...
 | `ENABLE_WRITE=true` | No | Enables write tools in MCP server (default: disabled) |
 
 ### Token scopes
+
+A Jira or Confluence token **with scopes** works only at
+`https://api.atlassian.com/ex/jira/<cloud ID>` and `/ex/confluence/<cloud ID>`, not at
+the address of your site. Set `ATLASSIAN_CLOUD_ID` and they are used; without it, all
+goes to `ATLASSIAN_BASE_URL`, which is right for a token without scopes. Goals always
+go to the site: whether they take a token with scopes is not verified.
+
+Issues of Jira need `read:jira-work`, `write:jira-work` and `read:jira-user`. To create or
+change releases and projects, add `manage:jira-project`. Boards and sprints have
+only granular scopes, such as `read:board-scope:jira-software`, `read:project:jira`,
+`read:sprint:jira-software` and `write:sprint:jira-software`.
 
 An API token with scopes needs these for the tools below. A write scope does not
 include the read one: add both. When the API names the missing scope, the error
@@ -179,6 +191,8 @@ Override its location with `ATLASSIAN_SHARED_CONFIG`. Example contents:
 ATLASSIAN_BASE_URL=https://your-org.atlassian.net
 ATLASSIAN_EMAIL=you@company.com
 JIRA_API_TOKEN=your-jira-api-token
+# Only for a token with scopes:
+# ATLASSIAN_CLOUD_ID=11223344-a1b2-3c4d-5e6f-aabbccddeeff
 ATLASSIAN_ORG_ID=your-org-uuid        # optional, Teams only
 # --- Bitbucket ---
 BITBUCKET_USERNAME=you@company.com

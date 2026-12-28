@@ -53,6 +53,7 @@ func ConfigFromEnv() (client.Config, error) {
 		BaseURL:  baseURL,
 		Email:    email,
 		APIToken: token,
+		CloudID:  os.Getenv("ATLASSIAN_CLOUD_ID"),
 	}, nil
 }
 

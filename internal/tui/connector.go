@@ -35,10 +35,11 @@ func runConnectivityTests(creds envstore.Credentials, bbCreds envstore.Bitbucket
 			BaseURL:    creds.BaseURL,
 			Email:      creds.Email,
 			APIToken:   creds.Token,
+			CloudID:    creds.CloudID,
 			MaxRetries: 1,
 			Timeout:    10 * time.Second,
 		}
-		httpClient, err := client.NewClient(cfg)
+		cloud, err := client.NewCloud(cfg)
 		if err != nil {
 			return testConnMsg{results: []TestResult{{Module: "client", OK: false, Message: err.Error()}}}
 		}
@@ -49,17 +50,17 @@ func runConnectivityTests(creds envstore.Credentials, bbCreds envstore.Bitbucket
 
 		// Jira — GET /rest/api/3/myself
 		if fs.IsEnabled(features.ModuleJira, false) {
-			results = append(results, pingJira(ctx, httpClient, creds.BaseURL))
+			results = append(results, pingJira(ctx, cloud.API, cloud.JiraURL))
 		}
 
 		// Agile — GET /rest/agile/1.0/board?maxResults=1
 		if fs.IsEnabled(features.ModuleAgile, false) {
-			results = append(results, pingAgile(ctx, httpClient, creds.BaseURL))
+			results = append(results, pingAgile(ctx, cloud.API, cloud.JiraURL))
 		}
 
 		// Goals — GraphQL tenantContexts
 		if fs.IsEnabled(features.ModuleGoals, false) || fs.IsEnabled(features.ModuleMetrics, false) {
-			results = append(results, pingGoals(ctx, httpClient, creds.BaseURL))
+			results = append(results, pingGoals(ctx, cloud.Site, cloud.SiteURL))
 		}
 
 		// Releases — GET /rest/api/3/project?maxResults=1 (same auth as Jira)
@@ -78,7 +79,7 @@ func runConnectivityTests(creds envstore.Credentials, bbCreds envstore.Bitbucket
 				results = append(results, TestResult{Module: "teams", OK: false, Message: "ATLASSIAN_ORG_ID not set"})
 			} else {
 				// Teams has its own host, so it needs its own client.
-				teamsClient, err := httpClient.ForBaseURL(teams.BaseURL)
+				teamsClient, err := cloud.Site.ForBaseURL(teams.BaseURL)
 				if err != nil {
 					results = append(results, TestResult{Module: "teams", OK: false, Message: err.Error()})
 				} else {
@@ -94,7 +95,7 @@ func runConnectivityTests(creds envstore.Credentials, bbCreds envstore.Bitbucket
 
 		// Confluence — same credentials as Jira; ping /wiki/api/v2/spaces?limit=1
 		if fs.IsEnabled(features.ModuleConfluence, false) {
-			results = append(results, pingConfluence(ctx, httpClient, creds.BaseURL))
+			results = append(results, pingConfluence(ctx, cloud.API, cloud.ConfluenceURL))
 		}
 
 		return testConnMsg{results: results}
@@ -154,7 +155,7 @@ func pingJira(ctx context.Context, doer client.HTTPDoer, baseURL string) TestRes
 	case 200:
 		return TestResult{Module: "jira", OK: true, Message: "authenticated"}
 	case 401:
-		return TestResult{Module: "jira", OK: false, Message: "401 unauthorized — check email/token"}
+		return TestResult{Module: "jira", OK: false, Message: "401 unauthorized — check email/token; a token with scopes also needs ATLASSIAN_CLOUD_ID"}
 	case 403:
 		return TestResult{Module: "jira", OK: false, Message: "403 forbidden"}
 	default:
@@ -248,7 +249,7 @@ func pingConfluence(ctx context.Context, doer client.HTTPDoer, baseURL string) T
 	case 200:
 		return TestResult{Module: "confluence", OK: true, Message: "reachable"}
 	case 401:
-		return TestResult{Module: "confluence", OK: false, Message: "401 unauthorized — check email/token"}
+		return TestResult{Module: "confluence", OK: false, Message: "401 unauthorized — check email/token; a token with scopes also needs ATLASSIAN_CLOUD_ID"}
 	case 403:
 		return TestResult{Module: "confluence", OK: false, Message: "403 forbidden — check Confluence license"}
 	case 404:

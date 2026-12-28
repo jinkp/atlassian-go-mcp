@@ -18,7 +18,7 @@ var (
 	ErrNotFound = errors.New("issue not found")
 
 	// ErrUnauthorized is returned on 401/403 — bad credentials or insufficient permissions.
-	ErrUnauthorized = errors.New("unauthorized: check ATLASSIAN_EMAIL and ATLASSIAN_TOKEN")
+	ErrUnauthorized = errors.New("unauthorized: check ATLASSIAN_EMAIL and ATLASSIAN_TOKEN; a token with scopes also needs ATLASSIAN_CLOUD_ID")
 
 	// ErrRateLimit is returned on 429 after all retries are exhausted.
 	ErrRateLimit = errors.New("rate limited: too many requests")

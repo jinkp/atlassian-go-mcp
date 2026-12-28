@@ -118,17 +118,17 @@ func buildRootCmd() *cobra.Command {
 	)
 
 	if err == nil {
-		c, clientErr := atlclient.NewClient(cfg)
+		cloud, clientErr := atlclient.NewCloud(cfg)
 		if clientErr == nil {
-			svc = jirasvc.NewService(c, cfg.BaseURL)
-			agileSvc = agilesvc.NewService(c, cfg.BaseURL)
-			goalsSvc = goalssvc.NewService(c, cfg.BaseURL)
-			releasesSvc = releasessvc.NewService(c, cfg.BaseURL)
-			projectsSvc = projectssvc.NewService(c, cfg.BaseURL)
-			confluenceSvc = confluencesvc.NewService(c, cfg.BaseURL)
+			svc = jirasvc.NewService(cloud.API, cloud.JiraURL)
+			agileSvc = agilesvc.NewService(cloud.API, cloud.JiraURL)
+			goalsSvc = goalssvc.NewService(cloud.Site, cloud.SiteURL)
+			releasesSvc = releasessvc.NewService(cloud.API, cloud.JiraURL)
+			projectsSvc = projectssvc.NewService(cloud.API, cloud.JiraURL)
+			confluenceSvc = confluencesvc.NewService(cloud.API, cloud.ConfluenceURL)
 			// ATLASSIAN_ORG_ID is required for teams commands only — validate lazily.
 			orgID := os.Getenv("ATLASSIAN_ORG_ID")
-			teamsSvc = teamssvc.NewService(c, orgID)
+			teamsSvc = teamssvc.NewService(cloud.Site, orgID)
 		}
 	}
 
@@ -227,6 +227,12 @@ func validateEnv() error {
 			os.Exit(1)
 		}
 	}
+	if cfg, err := configFromEnv(); err == nil {
+		if _, err := atlclient.NewCloud(cfg); err != nil {
+			fmt.Fprintln(os.Stderr, "error:", err)
+			os.Exit(1)
+		}
+	}
 	return nil
 }
 
@@ -269,6 +275,7 @@ func configFromEnv() (atlclient.Config, error) {
 		BaseURL:  baseURL,
 		Email:    email,
 		APIToken: token,
+		CloudID:  os.Getenv("ATLASSIAN_CLOUD_ID"),
 	}, nil
 }
 

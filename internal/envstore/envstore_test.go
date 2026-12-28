@@ -286,3 +286,20 @@ func assertContains(t *testing.T, haystack, needle string) {
 		t.Errorf("expected file to contain %q, got:\n%s", needle, haystack)
 	}
 }
+
+// The cloud ID is saved, read and given to the server like the other values.
+func TestCloudID(t *testing.T) {
+	t.Setenv("ATLASSIAN_SHARED_CONFIG", filepath.Join(t.TempDir(), "credentials.env"))
+	t.Setenv(KeyCloudID, "")
+	if err := Save(Credentials{CloudID: "the-id"}); err != nil {
+		t.Fatal(err)
+	}
+	c := Load()
+	if c.CloudID != "the-id" {
+		t.Errorf("read %q", c.CloudID)
+	}
+	Apply(c)
+	if got := os.Getenv(KeyCloudID); got != "the-id" {
+		t.Errorf("environment %q", got)
+	}
+}

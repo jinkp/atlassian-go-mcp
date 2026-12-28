@@ -23,7 +23,7 @@ var (
 	ErrNotFound = errors.New("confluence: not found")
 
 	// ErrUnauthorized is returned on 401/403 — bad credentials or insufficient permissions.
-	ErrUnauthorized = errors.New("confluence: unauthorized")
+	ErrUnauthorized = errors.New("confluence: unauthorized: check ATLASSIAN_EMAIL and ATLASSIAN_TOKEN; a token with scopes also needs ATLASSIAN_CLOUD_ID")
 
 	// ErrRateLimit is returned on 429 after all retries are exhausted.
 	ErrRateLimit = errors.New("confluence: rate limited")

@@ -197,21 +197,21 @@ func newMCPCommand() *cobra.Command {
 				return err
 			}
 
-			httpClient, err := client.NewClient(cfg)
+			cloud, err := client.NewCloud(cfg)
 			if err != nil {
 				return fmt.Errorf("building HTTP client: %w", err)
 			}
 
-			svc := jira.NewService(httpClient, cfg.BaseURL)
-			agileSvc := agile.NewService(httpClient, cfg.BaseURL)
-			goalsSvc := goals.NewService(httpClient, cfg.BaseURL)
-			releasesSvc := releases.NewService(httpClient, cfg.BaseURL)
-			projectsSvc := projects.NewService(httpClient, cfg.BaseURL)
+			svc := jira.NewService(cloud.API, cloud.JiraURL)
+			agileSvc := agile.NewService(cloud.API, cloud.JiraURL)
+			goalsSvc := goals.NewService(cloud.Site, cloud.SiteURL)
+			releasesSvc := releases.NewService(cloud.API, cloud.JiraURL)
+			projectsSvc := projects.NewService(cloud.API, cloud.JiraURL)
 			// ATLASSIAN_ORG_ID is required for teams tools. If empty, teams tools will fail
 			// at invocation time with an appropriate error — non-teams tools are unaffected.
 			orgID := os.Getenv("ATLASSIAN_ORG_ID")
-			teamsSvc := teams.NewService(httpClient, orgID)
-			confluenceSvc := confluencepkg.NewService(httpClient, cfg.BaseURL)
+			teamsSvc := teams.NewService(cloud.Site, orgID)
+			confluenceSvc := confluencepkg.NewService(cloud.API, cloud.ConfluenceURL)
 
 			// Bitbucket uses a DIFFERENT host (api.bitbucket.org) and DIFFERENT credentials
 			// (base64 username:apiToken), loaded from the shared ~/.atlassian/credentials.env.

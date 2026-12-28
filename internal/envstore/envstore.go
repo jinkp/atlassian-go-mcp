@@ -23,6 +23,7 @@ const (
 	// token. It matches the key bbk preserves in the shared file.
 	KeyJiraToken = "JIRA_API_TOKEN"
 	KeyOrgID     = "ATLASSIAN_ORG_ID"
+	KeyCloudID   = "ATLASSIAN_CLOUD_ID"
 
 	// legacyKeyToken is the pre-homologation token key. It is still honored when
 	// READING (env var + legacy file) for backward compatibility, and it is the
@@ -33,7 +34,7 @@ const (
 // canonicalOrder defines the deterministic order used when appending new keys
 // to the shared file. Unknown keys are appended afterwards, sorted.
 var canonicalOrder = []string{
-	KeyBaseURL, KeyEmail, KeyJiraToken, KeyOrgID,
+	KeyBaseURL, KeyEmail, KeyJiraToken, KeyCloudID, KeyOrgID,
 	KeyBitbucketUsername, KeyBitbucketAPIToken, KeyBitbucketWorkspace, KeyBitbucketRepo,
 }
 
@@ -43,6 +44,7 @@ type Credentials struct {
 	Email   string
 	Token   string
 	OrgID   string // optional — only needed for Teams module
+	CloudID string // optional — only for an API token with scopes
 }
 
 // Path returns the homologated shared credentials file. It is the single source
@@ -80,6 +82,7 @@ func Load() Credentials {
 		Email:   get(KeyEmail),
 		Token:   token,
 		OrgID:   get(KeyOrgID),
+		CloudID: get(KeyCloudID),
 	}
 }
 
@@ -92,6 +95,7 @@ func Save(c Credentials) error {
 		KeyEmail:     c.Email,
 		KeyJiraToken: c.Token,
 		KeyOrgID:     c.OrgID,
+		KeyCloudID:   c.CloudID,
 	})
 }
 
@@ -108,6 +112,7 @@ func Apply(c Credentials) {
 	set(KeyEmail, c.Email)
 	set(legacyKeyToken, c.Token) // runtime env var read by ConfigFromEnv
 	set(KeyOrgID, c.OrgID)
+	set(KeyCloudID, c.CloudID)
 }
 
 // MigrateLegacy performs a one-time, non-destructive migration from the legacy
@@ -135,6 +140,7 @@ func MigrateLegacy() error {
 	consider(KeyEmail, KeyEmail)
 	consider(KeyJiraToken, legacyKeyToken)
 	consider(KeyOrgID, KeyOrgID)
+	consider(KeyCloudID, KeyCloudID)
 
 	if len(updates) == 0 {
 		return nil

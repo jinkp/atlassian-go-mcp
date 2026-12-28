@@ -24,6 +24,7 @@ type HTTPDoer interface {
 // Config holds all parameters needed to create an Atlassian API client.
 type Config struct {
 	BaseURL    string
+	CloudID    string // only for NewCloud
 	Email      string
 	APIToken   string
 	MaxRetries int

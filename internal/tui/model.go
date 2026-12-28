@@ -134,6 +134,7 @@ func NewModel() Model {
 			{Key: envstore.KeyBaseURL, Label: "ATLASSIAN_BASE_URL", Value: creds.BaseURL},
 			{Key: envstore.KeyEmail, Label: "ATLASSIAN_EMAIL", Value: creds.Email},
 			{Key: envstore.KeyJiraToken, Label: "JIRA_API_TOKEN", Value: creds.Token, Masked: true},
+			{Key: envstore.KeyCloudID, Label: "ATLASSIAN_CLOUD_ID (only for a token with scopes)", Value: creds.CloudID},
 			{Key: envstore.KeyOrgID, Label: "ATLASSIAN_ORG_ID (optional — Teams only)", Value: creds.OrgID},
 			{Key: envstore.KeyBitbucketUsername, Label: "BITBUCKET_USERNAME (Bitbucket only)", Value: bb.Username},
 			{Key: envstore.KeyBitbucketAPIToken, Label: "BITBUCKET_API_TOKEN (Bitbucket only)", Value: bb.APIToken, Masked: true},
@@ -202,6 +203,8 @@ func (m Model) currentCreds() envstore.Credentials {
 			c.Email = f.Value
 		case envstore.KeyJiraToken:
 			c.Token = f.Value
+		case envstore.KeyCloudID:
+			c.CloudID = f.Value
 		case envstore.KeyOrgID:
 			c.OrgID = f.Value
 		}

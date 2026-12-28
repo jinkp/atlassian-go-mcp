@@ -55,27 +55,28 @@ func main() {
 	}
 
 	// Build the authenticated HTTP client.
-	httpClient, err := client.NewClient(client.Config{
+	cloud, err := client.NewCloud(client.Config{
 		BaseURL:  baseURL,
 		Email:    email,
 		APIToken: token,
+		CloudID:  os.Getenv("ATLASSIAN_CLOUD_ID"),
 	})
 	if err != nil {
 		log.Fatalf("building HTTP client: %v", err)
 	}
 
 	// Wire all services.
-	jiraSvc := jira.NewService(httpClient, baseURL)
-	agileSvc := agile.NewService(httpClient, baseURL)
-	goalsSvc := goals.NewService(httpClient, baseURL)
-	releasesSvc := releases.NewService(httpClient, baseURL)
-	projectsSvc := projects.NewService(httpClient, baseURL)
-	confluenceSvc := confluence.NewService(httpClient, baseURL)
+	jiraSvc := jira.NewService(cloud.API, cloud.JiraURL)
+	agileSvc := agile.NewService(cloud.API, cloud.JiraURL)
+	goalsSvc := goals.NewService(cloud.Site, cloud.SiteURL)
+	releasesSvc := releases.NewService(cloud.API, cloud.JiraURL)
+	projectsSvc := projects.NewService(cloud.API, cloud.JiraURL)
+	confluenceSvc := confluence.NewService(cloud.API, cloud.ConfluenceURL)
 
 	// Teams uses a different API base URL and requires ATLASSIAN_ORG_ID.
 	// An empty orgID is allowed at startup — requests to /teams will fail at call time.
 	orgID := os.Getenv("ATLASSIAN_ORG_ID")
-	teamsSvc := teams.NewService(httpClient, orgID)
+	teamsSvc := teams.NewService(cloud.Site, orgID)
 
 	// Bitbucket uses its own host/credentials (BITBUCKET_*), loaded from the shared
 	// ~/.atlassian/credentials.env. Missing creds cause /bitbucket/* calls to fail at request time.
