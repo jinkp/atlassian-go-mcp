@@ -74,6 +74,11 @@ func TestConfluenceUpdateCommentKeepsTheFormat(t *testing.T) {
 	f.call("update_confluence_comment", args{"comment_id": "5", "body": "<strong>c</strong><ac:link>" + user + "</ac:link><a href='h'>m</a>"})
 	f.call("update_confluence_comment", args{"comment_id": "5", "body": "b", "lose_format": true})
 
+	// one that only gets another attribute is not lost
+	f.answer["GET "+footer] = comment("", "<p><strong>b</strong> <a href='h'>l</a> <a href='h' title='t'>m</a></p>")
+	f.call("update_confluence_comment", args{"comment_id": "5", "body": "<strong class='x'>b</strong><a href='h' title='t'>m</a><a title='u' href='h'>l</a>"})
+	f.fails("update_confluence_comment", args{"comment_id": "5", "body": "<strong>b</strong><a href='h'>m</a><a href='h'>l</a>"}, ": a. ")
+
 	// what an attribute gives is format too, but not the IDs of the editor
 	f.answer["GET "+footer] = comment("", "<p local-id='1'><span style='color: red;'>r</span></p><p style='text-align: center;'>c</p>")
 	f.fails("update_confluence_comment", args{"comment_id": "5", "body": "<p>r</p><p>c</p>"}, "p, span")

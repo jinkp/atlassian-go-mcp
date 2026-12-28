@@ -116,6 +116,18 @@ func TestJiraConvertIssueResults(t *testing.T) {
 	f.fails("convert_issue", a, "no permission")
 }
 
+// An answer that will not change ends the wait at once.
+func TestJiraConvertIssueStopsLooking(t *testing.T) {
+	for _, status := range []string{"401", "403", "404"} {
+		f := convertAPI(t, aTask)
+		f.answer["GET /rest/api/3/bulk/queue/77"] = status
+		f.fails("convert_issue", args{"issue_key": "A-1", "issue_type": "Sub-task", "parent_key": "A-2"}, "not known", "task 77")
+		if len(f.calls) != 4 {
+			t.Errorf("%s: %d calls", status, len(f.calls))
+		}
+	}
+}
+
 // One look that fails does not end the wait.
 func TestJiraConvertIssueKeepsLooking(t *testing.T) {
 	f := convertAPI(t, aTask)

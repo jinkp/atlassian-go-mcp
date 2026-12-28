@@ -36,6 +36,8 @@ type MoveResult struct {
 	MoveRequest
 	Before  PagePlace `json:"before"`
 	PutBack *PutBack  `json:"put_back,omitempty"`
+	// PutBackNote: going back needs WiderAccess, which the user decides
+	PutBackNote string `json:"put_back_note,omitempty"`
 }
 
 // PutBack is the move that puts a page back.
@@ -81,9 +83,15 @@ func (s *ConfluenceService) MovePage(ctx context.Context, r MoveRequest) (*MoveR
 			return nil, fmt.Errorf("confluence: page %s has no parent, and next to it the page would be at the top level of the space, where it is hard to find: use append", r.TargetID)
 		}
 	}
+	now, then, placesErr := s.placesOf(ctx, r.PageID, r.TargetID, r.Position == "append")
 	if !r.WiderAccess {
-		if err := s.sameAccess(ctx, r.PageID, r.TargetID, r.Position == "append"); err != nil {
-			return nil, fmt.Errorf("%w. To move it anyway, use wider_access", err)
+		if placesErr == nil {
+			err = s.sameAccess(ctx, now, then)
+		} else {
+			err = placesErr
+		}
+		if err != nil {
+			return nil, advise(err, "move")
 		}
 	}
 	out := &MoveResult{Title: page.Title, MoveRequest: r, Before: PagePlace{page.SpaceID, page.ParentID, page.ParentType}}
@@ -93,6 +101,11 @@ func (s *ConfluenceService) MovePage(ctx context.Context, r MoveRequest) (*MoveR
 		if out.PutBack, err = s.putBack(ctx, r.PageID, page); err != nil {
 			return nil, fmt.Errorf("the place where the page is could not be read, and it was not moved: %w", err)
 		}
+		if placesErr == nil {
+			out.PutBackNote = s.putBackNote(ctx, now, then)
+		} else {
+			out.PutBackNote = "It is not known whether going back needs wider_access: " + placesErr.Error()
+		}
 	} else if !r.LosePlace {
 		return nil, fmt.Errorf("confluence: page %s has no parent, so it could not be put back later. To move it anyway, use lose_place", r.PageID)
 	}
@@ -101,6 +114,9 @@ func (s *ConfluenceService) MovePage(ctx context.Context, r MoveRequest) (*MoveR
 		back := ""
 		if b, jsonErr := json.Marshal(out.PutBack); out.PutBack != nil && jsonErr == nil {
 			back = fmt.Sprintf(`. If it was moved, this puts it back: "put_back":%s`, b)
+			if out.PutBackNote != "" {
+				back += ". " + out.PutBackNote
+			}
 		}
 		return nil, fmt.Errorf("%w. It is not known whether the page was moved: look at it before you try again. It was %s%s", err, was, back)
 	}
@@ -188,8 +204,12 @@ func (s *ConfluenceService) CopyPage(ctx context.Context, pageID, parentID, titl
 		return nil, errors.New("confluence: title is required: a space cannot have two pages with the same one")
 	}
 	if !widerAccess {
-		if err := s.sameAccess(ctx, pageID, parentID, true); err != nil {
-			return nil, fmt.Errorf("%w. To copy it anyway, use wider_access", err)
+		now, then, err := s.placesOf(ctx, pageID, parentID, true)
+		if err == nil {
+			err = s.sameAccess(ctx, now, then)
+		}
+		if err != nil {
+			return nil, advise(err, "copy")
 		}
 	}
 	var made struct {

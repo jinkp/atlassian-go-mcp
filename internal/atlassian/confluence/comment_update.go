@@ -127,39 +127,71 @@ func mayBeDone(err error) bool {
 }
 
 var (
-	openTag = regexp.MustCompile(`<([a-zA-Z][\w:-]*)([^>]*?)\s*/?>`)
+	openTag   = regexp.MustCompile(`<([a-zA-Z][\w:-]*)([^>]*?)\s*/?>`)
+	attribute = regexp.MustCompile(`([\w:-]+)\s*=\s*(?:"([^"]*)"|'([^']*)')`)
 	// parameter is one of a macro, with its value
 	parameter = regexp.MustCompile(`(?s)<ac:parameter([^>]*)>(.*?)</ac:parameter>`)
-	ownID     = regexp.MustCompile(`\s(?:ac:local-id|ac:macro-id|ac:schema-version|local-id)=(?:"[^"]*"|'[^']*')`)
 )
 
-// lostMarkup names the tags that old has and body does not. One with other
-// attributes is another one: they give the colours, and say who is mentioned. The
-// parameters of the macros count with their value.
-func lostMarkup(old, body string) []string {
-	count := func(text string, each func(tag, name string)) {
-		for _, m := range openTag.FindAllStringSubmatch(text, -1) {
-			name, attrs := strings.ToLower(m[1]), ownID.ReplaceAllString(m[2], "")
-			if attrs == "" && slices.Contains([]string{"p", "br", "span", "div", "tbody", "colgroup", "col"}, name) {
-				continue
+type markup struct {
+	name  string
+	attrs map[string]string
+}
+
+// markupOf lists the tags of a text that give format or content. The attributes say
+// the colours, and who is mentioned, among others; the IDs of the editor do not
+// count. A parameter of a macro has its value as one more.
+func markupOf(text string) []markup {
+	attrsOf := func(text string) map[string]string {
+		attrs := map[string]string{}
+		for _, m := range attribute.FindAllStringSubmatch(text, -1) {
+			if !slices.Contains([]string{"ac:local-id", "ac:macro-id", "ac:schema-version", "local-id"}, m[1]) {
+				attrs[m[1]] = m[2] + m[3]
 			}
-			each(name+strings.ReplaceAll(attrs, "'", `"`), name)
+		}
+		return attrs
+	}
+	var all []markup
+	for _, m := range openTag.FindAllStringSubmatch(text, -1) {
+		tag := markup{strings.ToLower(m[1]), attrsOf(m[2])}
+		plain := len(tag.attrs) == 0 && slices.Contains([]string{"p", "br", "span", "div", "tbody", "colgroup", "col"}, tag.name)
+		if !plain && tag.name != "ac:parameter" {
+			all = append(all, tag)
 		}
 	}
-	all := func(text string, each func(tag, name string)) {
-		count(text, each)
-		for _, m := range parameter.FindAllStringSubmatch(text, -1) {
-			each("="+strings.ReplaceAll(ownID.ReplaceAllString(m[1], ""), "'", `"`)+">"+m[2], "ac:parameter")
-		}
+	for _, m := range parameter.FindAllStringSubmatch(text, -1) {
+		tag := markup{"ac:parameter", attrsOf(m[1])}
+		tag.attrs["="] = m[2]
+		all = append(all, tag)
 	}
-	has := map[string]int{}
-	all(body, func(tag, _ string) { has[tag]++ })
+	return all
+}
+
+// lostMarkup names the tags that old has and body does not. One that has the same
+// attributes and others is not lost.
+func lostMarkup(old, body string) []string {
+	// The ones with more attributes choose first, and take the one that has the
+	// fewest others, to leave the rest for the ones that need them.
+	fewest := func(a, b markup) int { return len(a.attrs) - len(b.attrs) }
+	had, has := markupOf(old), markupOf(body)
+	slices.SortStableFunc(had, func(a, b markup) int { return fewest(b, a) })
+	slices.SortStableFunc(has, fewest)
 	var lost []string
-	all(old, func(tag, name string) {
-		if has[tag]--; has[tag] < 0 {
-			lost = append(lost, name)
+	for _, a := range had {
+		i := slices.IndexFunc(has, func(b markup) bool {
+			for name, value := range a.attrs {
+				if is, ok := b.attrs[name]; !ok || is != value {
+					return false
+				}
+			}
+			return a.name == b.name
+		})
+		if i < 0 {
+			lost = append(lost, a.name)
+			continue
 		}
-	})
+		has = slices.Delete(has, i, i+1)
+	}
 	slices.Sort(lost)
 	return slices.Compact(lost)
 }

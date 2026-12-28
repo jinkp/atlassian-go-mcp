@@ -146,8 +146,8 @@ type moveFailed string
 
 func (e moveFailed) Error() string { return "jira: the issue was not converted: " + string(e) }
 
-// waitForMove waits until a bulk move of one issue ends. A look that fails does not
-// end the wait.
+// waitForMove waits until a bulk move of one issue ends. A look that fails ends
+// the wait only when the next ones would fail too, as without permission.
 func (s *JiraService) waitForMove(ctx context.Context, id string) error {
 	var failure error // of the last look
 	for range convertLooks {
@@ -157,6 +157,9 @@ func (s *JiraService) waitForMove(ctx context.Context, id string) error {
 			Invalid int                 `json:"invalidOrInaccessibleIssueCount"`
 		}
 		failure = s.call(ctx, http.MethodGet, "/rest/api/3/bulk/queue/"+url.PathEscape(id), nil, &task)
+		if failure != nil && !mayBeDone(failure) && !errors.Is(failure, ErrRateLimit) {
+			return failure // it will not change
+		}
 		for _, why := range task.Failed {
 			return moveFailed(strings.Join(why, "; "))
 		}

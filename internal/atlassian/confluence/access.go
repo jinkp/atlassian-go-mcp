@@ -16,11 +16,10 @@ type ancestor struct {
 
 func (a ancestor) path() string { return apiV2 + "/" + a.Type + "s/" + a.ID }
 
-// getAncestors lists what is above a page.
-func (s *ConfluenceService) getAncestors(ctx context.Context, id string) ([]ancestor, error) {
+// getAncestors lists what is above something.
+func (s *ConfluenceService) getAncestors(ctx context.Context, from ancestor) ([]ancestor, error) {
 	const most = 250
 	var all []ancestor
-	from := ancestor{ID: id, Type: "page"}
 	for range maxChildPages {
 		var list struct {
 			Results []ancestor `json:"results"`
@@ -37,41 +36,97 @@ func (s *ConfluenceService) getAncestors(ctx context.Context, id string) ([]ance
 	return nil, errors.New("confluence: the page has too many levels above it")
 }
 
-// sameAccess returns an error if pageID, or its copy, could be seen or edited by more
-// people under target, or next to it when under is false: something above pageID has
-// restrictions and is not above the new place, or it cannot be known.
-func (s *ConfluenceService) sameAccess(ctx context.Context, pageID, target string, under bool) error {
-	above, err := s.getAncestors(ctx, pageID)
-	if err != nil {
-		return fmt.Errorf("it is not known whether what is above page %s restricts it: %w", pageID, err)
+// accessError is why more people could see or edit a page in another place, or, when
+// it is unknown, why it cannot be told.
+type accessError struct {
+	error
+	unknown bool
+}
+
+func (e *accessError) Unwrap() error { return e.error }
+
+// advise adds to err what to do: when it may be temporary, to try again, and not to
+// accept what could be known then.
+func advise(err error, verb string) error {
+	var access *accessError
+	if errors.As(err, &access) && access.unknown && temporary(err) {
+		return fmt.Errorf("%w. It may be temporary: try again", err)
 	}
-	there, err := s.getAncestors(ctx, target)
+	return fmt.Errorf("%w. To %s it anyway, use wider_access", err, verb)
+}
+
+// temporary says whether a reading that failed with err may work later.
+func temporary(err error) bool {
+	return !errors.Is(err, errNoState) && (errors.Is(err, ErrRateLimit) || mayBeDone(err))
+}
+
+var errNoState = errors.New("Confluence does not say it")
+
+// placesOf returns what is above a page now, and what will be under target, or next
+// to it when under is false.
+func (s *ConfluenceService) placesOf(ctx context.Context, pageID, target string, under bool) (now, then []ancestor, err error) {
+	now, err = s.getAncestors(ctx, ancestor{pageID, "page"})
 	if err != nil {
-		return fmt.Errorf("it is not known what is above page %s: %w", target, err)
+		return nil, nil, &accessError{fmt.Errorf("it is not known whether what is above page %s restricts it: %w", pageID, err), true}
 	}
-	for _, a := range above {
-		if under && a.ID == target || slices.ContainsFunc(there, func(b ancestor) bool { return b.ID == a.ID }) {
+	// The parent of a page can be a folder and others, and its ID does not tell.
+	var is ancestor
+	for _, kind := range []string{"page", "folder", "whiteboard", "database", "embed"} {
+		is = ancestor{target, kind}
+		if then, err = s.getAncestors(ctx, is); !errors.Is(err, ErrNotFound) {
+			break
+		}
+	}
+	if err != nil {
+		return nil, nil, &accessError{fmt.Errorf("it is not known what is above %s: %w", target, err), true}
+	}
+	if under {
+		then = append(then, is)
+	}
+	return now, then, nil
+}
+
+// sameAccess returns an error if a page that goes from under now to under then could
+// be seen or edited by more people: something of now has restrictions and is not in
+// then, or it cannot be known.
+func (s *ConfluenceService) sameAccess(ctx context.Context, now, then []ancestor) error {
+	for _, a := range now {
+		if slices.ContainsFunc(then, func(b ancestor) bool { return b.ID == a.ID }) {
 			continue // it is above both
 		}
 		var is struct {
 			State string `json:"state"`
 		}
-		err := errors.New("Confluence does not say it")
-		if slices.Contains([]string{"page", "folder", "whiteboard", "database"}, a.Type) {
+		err := errNoState
+		if a.Type != "embed" { // the API has no address for its state
 			err = s.call(ctx, http.MethodGet, a.path()+"/restriction-state", nil, &is)
 		}
 		if err != nil {
-			return fmt.Errorf("it is not known whether the %s %s, which is above page %s, restricts it: %w", a.Type, a.ID, pageID, err)
+			return &accessError{fmt.Errorf("it is not known whether the %s %s, which is above the page, restricts it: %w", a.Type, a.ID, err), true}
 		}
 		switch is.State {
 		case "OPEN":
 		case "VIEW_RESTRICTED":
-			return fmt.Errorf("confluence: the %s %s, which is above page %s, restricts who can see it, and in the new place it could be seen by more people", a.Type, a.ID, pageID)
+			return &accessError{fmt.Errorf("the %s %s, which is above the page, restricts who can see it, and out of it the page could be seen by more people", a.Type, a.ID), false}
 		case "EDIT_RESTRICTED":
-			return fmt.Errorf("confluence: the %s %s, which is above page %s, restricts who can edit it, and in the new place it could be edited by more people", a.Type, a.ID, pageID)
+			return &accessError{fmt.Errorf("the %s %s, which is above the page, restricts who can edit it, and out of it the page could be edited by more people", a.Type, a.ID), false}
 		default:
-			return fmt.Errorf("confluence: it is not known whether the %s %s, which is above page %s, restricts it: its state is %q", a.Type, a.ID, pageID, is.State)
+			return &accessError{fmt.Errorf("it is not known whether the %s %s, which is above the page, restricts it: its state is %q: %w", a.Type, a.ID, is.State, errNoState), true}
 		}
 	}
 	return nil
+}
+
+// putBackNote says when the move that puts a page back needs wider_access: its new
+// place, then, is restricted, and the old one, now, is not.
+func (s *ConfluenceService) putBackNote(ctx context.Context, now, then []ancestor) string {
+	err := s.sameAccess(ctx, then, now)
+	var access *accessError
+	switch {
+	case err == nil:
+		return ""
+	case errors.As(err, &access) && access.unknown:
+		return "It is not known whether going back needs wider_access: " + err.Error()
+	}
+	return "Going back needs wider_access, if the user accepts it: once it is moved, " + err.Error()
 }
