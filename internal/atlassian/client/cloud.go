@@ -1,9 +1,16 @@
 package client
 
 import (
+	"context"
+	"encoding/json"
 	"errors"
+	"fmt"
+	"io"
+	"net/http"
 	"regexp"
 	"strings"
+	"sync"
+	"time"
 )
 
 // gatewayURL is the address where an API token with scopes works. A variable only
@@ -42,6 +49,54 @@ func NewCloud(cfg Config) (*Cloud, error) {
 	}
 	c.JiraURL = gatewayURL + "/ex/jira/" + id
 	c.ConfluenceURL = gatewayURL + "/ex/confluence/" + id
-	c.API, err = site.ForBaseURL(gatewayURL)
-	return c, err
+	if c.API, err = site.ForBaseURL(gatewayURL); err != nil {
+		return nil, err
+	}
+	c.API.before = (&siteCheck{site: strings.TrimRight(cfg.BaseURL, "/"), id: id, timeout: site.timeout}).run
+	return c, nil
+}
+
+// ErrCloudID is returned when the site does not confirm the cloud ID as its own.
+// No request was sent to the API.
+var ErrCloudID = errors.New("nothing was sent to Jira or Confluence")
+
+// siteCheck asks the site for its cloud ID, once and without credentials. The ID
+// of another site, such as one left in the environment when the base URL changed,
+// would read and write in a site that nobody meant.
+type siteCheck struct {
+	site, id string
+	timeout  time.Duration
+	mu       sync.Mutex
+	ok       bool
+}
+
+func (s *siteCheck) run(ctx context.Context) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.ok {
+		return nil
+	}
+	u := s.site + "/_edge/tenant_info"
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u, nil)
+	if err != nil {
+		return fmt.Errorf("ATLASSIAN_CLOUD_ID cannot be checked: ATLASSIAN_BASE_URL is not valid: %w", ErrCloudID)
+	}
+	req.Header.Set("User-Agent", userAgent)
+	hc := &http.Client{Timeout: s.timeout, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	resp, err := hc.Do(req)
+	if err != nil {
+		return fmt.Errorf("ATLASSIAN_CLOUD_ID cannot be checked: %w: %w", ErrCloudID, err)
+	}
+	defer resp.Body.Close()
+	var info struct {
+		CloudID string `json:"cloudId"`
+	}
+	if resp.StatusCode != http.StatusOK || json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(&info) != nil || info.CloudID == "" {
+		return fmt.Errorf("ATLASSIAN_CLOUD_ID cannot be checked, %s answered HTTP %d without a cloudId: %w", u, resp.StatusCode, ErrCloudID)
+	}
+	if !strings.EqualFold(info.CloudID, s.id) {
+		return fmt.Errorf("ATLASSIAN_CLOUD_ID is not the ID of %s: set it to the cloudId that %s shows, or remove it: %w", s.site, u, ErrCloudID)
+	}
+	s.ok = true
+	return nil
 }

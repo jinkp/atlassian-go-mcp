@@ -1,6 +1,8 @@
 package client
 
 import (
+	"errors"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -30,10 +32,18 @@ func TestCloudAddresses(t *testing.T) {
 
 // Each client sends the token only to its own address.
 func TestCloudCredentials(t *testing.T) {
-	seen := map[string]bool{}
+	seen, asked := map[string]bool{}, 0
 	server := func(name string) string {
-		s := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+		s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			_, _, ok := r.BasicAuth()
+			if r.URL.Path == "/_edge/tenant_info" {
+				if ok {
+					t.Error("the site was asked for its ID with the token")
+				}
+				asked++
+				_, _ = io.WriteString(w, `{"cloudId":"`+strings.ToUpper(cloudID)+`"}`)
+				return
+			}
 			seen[name+r.URL.Path] = ok
 		}))
 		t.Cleanup(s.Close)
@@ -60,10 +70,44 @@ func TestCloudCredentials(t *testing.T) {
 	get(c.API, c.SiteURL+"/c")
 	get(c.Site, c.SiteURL+"/d")
 	get(c.Site, c.JiraURL+"/e")
+	if asked != 1 {
+		t.Errorf("the site was asked %d times for its ID, want 1", asked)
+	}
 	want := map[string]bool{"gateway/ex/jira/" + cloudID + "/a": true, "gateway/ex/confluence/" + cloudID + "/b": true, "site/c": false, "site/d": true, "gateway/ex/jira/" + cloudID + "/e": false}
 	for k, w := range want {
 		if got, ok := seen[k]; !ok || got != w {
 			t.Errorf("%s: token %v (seen %v), want %v", k, got, ok, w)
 		}
+	}
+}
+
+// An ID that the site does not confirm as its own sends nothing to the API,
+// and a write that was not sent is not one whose result is unknown.
+func TestCloudIDOfAnotherSite(t *testing.T) {
+	sent := 0
+	gateway := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { sent++ }))
+	defer gateway.Close()
+	old := gatewayURL
+	gatewayURL = gateway.URL
+	defer func() { gatewayURL = old }()
+	for name, answer := range map[string]http.HandlerFunc{
+		"another ID": func(w http.ResponseWriter, _ *http.Request) {
+			_, _ = io.WriteString(w, `{"cloudId":"99999999-a1b2-3c4d-5e6f-aabbccddeeff"}`)
+		},
+		"no ID":       func(w http.ResponseWriter, _ *http.Request) { _, _ = io.WriteString(w, `{}`) },
+		"not found":   func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusNotFound) },
+		"redirection": func(w http.ResponseWriter, r *http.Request) { http.Redirect(w, r, gateway.URL, http.StatusFound) },
+	} {
+		site := httptest.NewServer(answer)
+		c, err := NewCloud(Config{BaseURL: site.URL, Email: "a", APIToken: "tok", CloudID: cloudID})
+		if err != nil {
+			t.Fatal(err)
+		}
+		req, _ := http.NewRequest(http.MethodPost, c.JiraURL+"/a", nil)
+		_, err = c.API.Do(req)
+		if !errors.Is(err, ErrCloudID) || !strings.Contains(err.Error(), "ATLASSIAN_CLOUD_ID") || !strings.Contains(err.Error(), "nothing was sent") || MayBeDone(err) || sent != 0 {
+			t.Errorf("%s: sent %d, %v", name, sent, err)
+		}
+		site.Close()
 	}
 }

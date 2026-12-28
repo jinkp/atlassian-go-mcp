@@ -13,9 +13,13 @@ import (
 func TestCloudID(t *testing.T) {
 	const id = "11223344-a1b2-3c4d-5e6f-aabbccddeeff"
 	var api, site []string
-	status := http.StatusOK
+	status, siteID := http.StatusOK, id
 	server := func(seen *[]string) string {
 		s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if r.URL.Path == "/_edge/tenant_info" {
+				_, _ = io.WriteString(w, `{"cloudId":"`+siteID+`"}`)
+				return
+			}
 			*seen = append(*seen, r.URL.Path)
 			if u, p, _ := r.BasicAuth(); u != "ana" || p != fakeToken {
 				t.Errorf("credentials not sent to %s", r.URL)
@@ -39,6 +43,12 @@ func TestCloudID(t *testing.T) {
 		}
 		if _, errOut, code := c.run(strings.Fields(command)...); code != 0 || len(site) != 0 || len(api) != 1 || api[0] != product+id+path {
 			t.Errorf("%s: exit %d, api %v, site %v, %s", command, code, api, site, errOut)
+		}
+	}
+	siteID, api = "99999999-a1b2-3c4d-5e6f-aabbccddeeff", nil
+	for command := range commands {
+		if _, errOut, code := c.run(strings.Fields(command)...); code == 0 || len(api) != 0 || !strings.Contains(errOut, "ATLASSIAN_CLOUD_ID is not the ID of") {
+			t.Errorf("%s with the ID of another site: exit %d, api %v, %s", command, code, api, errOut)
 		}
 	}
 	c.env = env

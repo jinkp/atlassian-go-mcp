@@ -4,6 +4,7 @@
 package client
 
 import (
+	"context"
 	"errors"
 	"net/http"
 	"time"
@@ -38,6 +39,7 @@ type Client struct {
 	httpClient *http.Client
 	maxRetries int
 	timeout    time.Duration
+	before     func(context.Context) error // what must be right before a request; nil is nothing
 }
 
 // NewClient constructs a Client from a Config. Returns an error if the
@@ -99,6 +101,11 @@ func (c *Client) ForBaseURL(baseURL string) (*Client, error) {
 // Do executes an HTTP request using the underlying http.Client. A refused
 // redirect is a *RedirectError.
 func (c *Client) Do(req *http.Request) (*http.Response, error) {
+	if c.before != nil {
+		if err := c.before(req.Context()); err != nil {
+			return nil, err
+		}
+	}
 	req.Header.Set("User-Agent", userAgent)
 	hc := c.httpClient
 	if slow, _ := req.Context().Value(allowSlowTransferKey{}).(bool); slow {

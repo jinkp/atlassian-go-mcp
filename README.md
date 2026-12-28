@@ -115,9 +115,11 @@ go test ./...
 
 A Jira or Confluence token **with scopes** works only at
 `https://api.atlassian.com/ex/jira/<cloud ID>` and `/ex/confluence/<cloud ID>`, not at
-the address of your site. Set `ATLASSIAN_CLOUD_ID` and they are used; without it, all
-goes to `ATLASSIAN_BASE_URL`, which is right for a token without scopes. Goals always
-go to the site: whether they take a token with scopes is not verified.
+the address of your site. Set `ATLASSIAN_CLOUD_ID` and they are used. It goes together
+with `ATLASSIAN_BASE_URL`: before the first request, that site is asked for its ID,
+without credentials, and with the ID of another site nothing is sent. Without the
+variable, all goes to `ATLASSIAN_BASE_URL`, which is right for a token without scopes.
+Goals always go to the site: whether they take a token with scopes is not verified.
 
 Issues of Jira need `read:jira-work`, `write:jira-work` and `read:jira-user`. To create or
 change releases and projects, add `manage:jira-project`. Boards and sprints have

@@ -25,6 +25,9 @@ func MayBeDone(err error, refusals ...error) bool {
 	if errors.As(err, &status) {
 		return status.Code/100 != 4 || status.Code == http.StatusRequestTimeout
 	}
+	if errors.Is(err, ErrCloudID) {
+		return false
+	}
 	for _, refusal := range refusals {
 		if errors.Is(err, refusal) {
 			return false
