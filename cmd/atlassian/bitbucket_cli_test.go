@@ -203,12 +203,29 @@ func TestBitbucketCommands(t *testing.T) {
 		c.want(c.bb("pr", "merge", "7"), map[string]any{"id": 7.0, "state": "OPEN"})
 	})
 
+	t.Run("a merge that was accepted and cannot be read again is not known", func(t *testing.T) {
+		for _, status := range []int{403, 404, 429, 500} {
+			c.answer = func(w http.ResponseWriter, r *http.Request) {
+				if r.Method == http.MethodPost {
+					w.WriteHeader(202)
+					return
+				}
+				w.Header().Set("Retry-After", "0")
+				w.WriteHeader(status)
+			}
+			out, errOut, code := c.run("bitbucket", "pr", "merge", "7", "--workspace", "acme", "--repo", "shop", "-o", "json")
+			if code != 9 || out != "" || !strings.Contains(errOut, "Bitbucket accepted the merge") {
+				t.Errorf("%d: exit %d, %q, %q", status, code, out, errOut)
+			}
+		}
+	})
+
 	t.Run("list by several states and a query", func(t *testing.T) {
 		c.answer = reply(200, `{"values":[]}`)
 		if v := c.bb("pr", "list", "--state", "open", "--state", "MERGED", "--query", `source.branch.name ~ "PRDPAY-123"`); len(v.([]any)) != 0 {
 			t.Errorf("%v", v)
 		}
-		if want := `GET ` + prPath + `?q=source.branch.name+~+%22PRDPAY-123%22&state=OPEN&state=MERGED`; len(c.seen) != 1 || c.seen[0] != want {
+		if want := `GET ` + prPath + `?pagelen=50&q=source.branch.name+~+%22PRDPAY-123%22&state=OPEN&state=MERGED`; len(c.seen) != 1 || c.seen[0] != want {
 			t.Errorf("asked %q, want %q", c.seen, want)
 		}
 		if _, errOut, code := c.run("bitbucket", "pr", "list", "--state", "ALL", "--workspace", "acme", "--repo", "shop"); code == 0 || len(c.seen) != 0 || !strings.Contains(errOut, "SUPERSEDED") {
@@ -253,6 +270,19 @@ func TestBitbucketCommands(t *testing.T) {
 		v := c.bb("pr", "activity", "7")
 		c.want(v, map[string]any{"0.approval.date": "2026-12-27T10:00:00+00:00", "0.approval.user.uuid": "{a-1}", "1.something_new.n": 118571088.0, "2.update.state": "OPEN",
 			"2.update.source.commit.hash": "728c8bad1813", "2.update.destination.branch.name": "integration", "3.comment.id": 3.0, "4.changes_requested.date": "d", "5": nil})
+		if len(c.seen) != 2 || c.seen[0] != "GET "+prPath+"/7/activity?pagelen=50" {
+			t.Errorf("asked %v", c.seen)
+		}
+		// an id is the same number in every format, also one that a float64 cannot hold
+		c.answer = reply(200, `{"values":[{"comment":{"id":118571088,"big":9007199254740993,"ratio":0.5}}]}`)
+		for _, format := range []string{"json", "yaml", "table"} {
+			out, errOut, code := c.run("bitbucket", "pr", "activity", "7", "--workspace", "acme", "--repo", "shop", "-o", format)
+			for _, want := range []string{"118571088", "9007199254740993", "0.5"} {
+				if code != 0 || !strings.Contains(out, want) || strings.Contains(out, `"`+want+`"`) {
+					t.Errorf("%s: exit %d, %q lacks the number %s: %s", format, code, out, want, errOut)
+				}
+			}
+		}
 	})
 
 	t.Run("a page that fails is never a shorter list", func(t *testing.T) {

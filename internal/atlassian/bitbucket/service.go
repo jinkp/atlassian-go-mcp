@@ -9,6 +9,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"strconv"
 	"strings"
 	"time"
 
@@ -22,6 +23,11 @@ import (
 var CloudBaseURL = "https://api.bitbucket.org/2.0"
 
 const staleDefaultDays = 30
+
+// prPageLen is the page of the lists of pull requests and of their activity.
+// The specification allows 100 in general, says that an API may enforce less and
+// gives no number for these two. 50 is the limit reported for some of them.
+const prPageLen = 50
 
 // Sentinel errors, aligned with the other atlassian service packages.
 var (
@@ -273,7 +279,7 @@ func (s *BitbucketCloudService) CurrentUser(ctx context.Context) (*Account, erro
 // (none: the open ones) that match query, in the language of Bitbucket:
 // source.branch.name ~ "ABC-1".
 func (s *BitbucketCloudService) SearchPullRequests(ctx context.Context, workspace, repo string, states []string, query string) ([]PullRequest, error) {
-	q := url.Values{}
+	q := url.Values{"pagelen": {strconv.Itoa(prPageLen)}}
 	for _, state := range states {
 		state = strings.ToUpper(strings.TrimSpace(state))
 		switch state {
@@ -286,11 +292,7 @@ func (s *BitbucketCloudService) SearchPullRequests(ctx context.Context, workspac
 	if query = strings.TrimSpace(query); query != "" {
 		q.Set("q", query)
 	}
-	path := repoPath(workspace, repo) + "/pullrequests"
-	if len(q) > 0 {
-		path += "?" + q.Encode()
-	}
-	return paginate[PullRequest](ctx, s, path)
+	return paginate[PullRequest](ctx, s, repoPath(workspace, repo)+"/pullrequests?"+q.Encode())
 }
 
 // ListPRTasks lists the tasks of a pull request.
@@ -303,9 +305,46 @@ func (s *BitbucketCloudService) ListPRTasks(ctx context.Context, workspace, repo
 // this version does not know.
 type Activity map[string]any
 
+// UnmarshalJSON keeps the integers as integers: as a float64, an id would be
+// written 1.18571088e+08 in yaml.
+func (a *Activity) UnmarshalJSON(data []byte) error {
+	dec := json.NewDecoder(bytes.NewReader(data))
+	dec.UseNumber()
+	var entry map[string]any
+	if err := dec.Decode(&entry); err != nil {
+		return err
+	}
+	for k, v := range entry {
+		entry[k] = plainNumbers(v)
+	}
+	*a = entry
+	return nil
+}
+
+func plainNumbers(v any) any {
+	switch x := v.(type) {
+	case json.Number:
+		if i, err := x.Int64(); err == nil {
+			return i
+		}
+		if f, err := x.Float64(); err == nil {
+			return f
+		}
+	case map[string]any:
+		for k := range x {
+			x[k] = plainNumbers(x[k])
+		}
+	case []any:
+		for i := range x {
+			x[i] = plainNumbers(x[i])
+		}
+	}
+	return v
+}
+
 // ListPRActivity lists the log of a pull request, in the order of Bitbucket.
 func (s *BitbucketCloudService) ListPRActivity(ctx context.Context, workspace, repo string, id int) ([]Activity, error) {
-	return paginate[Activity](ctx, s, fmt.Sprintf("%s/pullrequests/%d/activity", repoPath(workspace, repo), id))
+	return paginate[Activity](ctx, s, fmt.Sprintf("%s/pullrequests/%d/activity?pagelen=%d", repoPath(workspace, repo), id, prPageLen))
 }
 
 // ListPullRequests lists pull requests for a repository, optionally filtered by state.
