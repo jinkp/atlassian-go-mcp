@@ -1,12 +1,14 @@
 package client
 
 import (
+	"context"
 	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 )
 
 const cloudID = "11223344-a1b2-3c4d-5e6f-aabbccddeeff"
@@ -109,5 +111,106 @@ func TestCloudIDOfAnotherSite(t *testing.T) {
 			t.Errorf("%s: sent %d, %v", name, sent, err)
 		}
 		site.Close()
+	}
+}
+
+// A slow site makes each request wait only for its own time, not in a queue.
+func TestCloudIDCheckOfASlowSite(t *testing.T) {
+	release := make(chan struct{})
+	site := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+		select {
+		case <-release:
+		case <-r.Context().Done():
+		}
+	}))
+	defer site.Close()
+	defer close(release)
+	c, err := NewCloud(Config{BaseURL: site.URL, Email: "a", APIToken: "tok", CloudID: cloudID, Timeout: 20 * time.Second})
+	if err != nil {
+		t.Fatal(err)
+	}
+	do := func(wait time.Duration) error {
+		ctx, cancel := context.WithTimeout(context.Background(), wait)
+		defer cancel()
+		req, _ := http.NewRequestWithContext(ctx, http.MethodGet, c.JiraURL+"/a", nil)
+		_, err := c.API.Do(req)
+		return err
+	}
+	first := make(chan error, 1)
+	go func() { first <- do(3 * time.Second) }()
+	time.Sleep(200 * time.Millisecond) // the first one is asking
+	start := time.Now()
+	if err := do(100 * time.Millisecond); !errors.Is(err, ErrCloudID) || !errors.Is(err, context.DeadlineExceeded) {
+		t.Errorf("error = %v", err)
+	}
+	if took := time.Since(start); took > 1500*time.Millisecond {
+		t.Errorf("it waited %s for the other request", took)
+	}
+	if err := <-first; !errors.Is(err, ErrCloudID) {
+		t.Errorf("first: %v", err)
+	}
+}
+
+// A 429 of the site is waited for as one of the API.
+func TestCloudIDCheckWaitsFor429(t *testing.T) {
+	asked := 0
+	site := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		if asked++; asked == 1 {
+			w.Header().Set("Retry-After", "0")
+			w.WriteHeader(http.StatusTooManyRequests)
+			return
+		}
+		_, _ = io.WriteString(w, `{"cloudId":"`+cloudID+`"}`)
+	}))
+	defer site.Close()
+	sent := 0
+	gateway := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { sent++ }))
+	defer gateway.Close()
+	old := gatewayURL
+	gatewayURL = gateway.URL
+	defer func() { gatewayURL = old }()
+	c, err := NewCloud(Config{BaseURL: site.URL, Email: "a", APIToken: "tok", CloudID: cloudID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	req, _ := http.NewRequest(http.MethodGet, c.JiraURL+"/a", nil)
+	resp, err := c.API.Do(req)
+	if err != nil || asked != 2 || sent != 1 {
+		t.Fatalf("asked %d, sent %d, %v", asked, sent, err)
+	}
+	resp.Body.Close()
+}
+
+// The wait that a 429 asks for ends with the request: it is not slept in vain.
+func TestRetryDoesNotOutlastTheRequest(t *testing.T) {
+	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Retry-After", "4")
+		w.WriteHeader(http.StatusTooManyRequests)
+		_, _ = io.WriteString(w, "slow down")
+	}))
+	defer s.Close()
+	c, err := NewClient(Config{BaseURL: s.URL, Email: "a", APIToken: "tok"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	start := time.Now()
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	req, _ := http.NewRequestWithContext(ctx, http.MethodGet, s.URL, nil)
+	resp, err := c.Do(req)
+	if err != nil {
+		t.Fatalf("want the 429, got %v", err)
+	}
+	defer resp.Body.Close()
+	if b, _ := io.ReadAll(resp.Body); resp.StatusCode != http.StatusTooManyRequests || string(b) != "slow down" || time.Since(start) > time.Second {
+		t.Errorf("status %d %q after %s", resp.StatusCode, b, time.Since(start))
+	}
+
+	ctx, cancel = context.WithCancel(context.Background())
+	time.AfterFunc(200*time.Millisecond, cancel)
+	start = time.Now()
+	req, _ = http.NewRequestWithContext(ctx, http.MethodGet, s.URL, nil)
+	if _, err := c.Do(req); !errors.Is(err, context.Canceled) || time.Since(start) > 2*time.Second {
+		t.Errorf("canceled: %v after %s", err, time.Since(start))
 	}
 }

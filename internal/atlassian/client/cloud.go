@@ -7,9 +7,10 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"os"
 	"regexp"
 	"strings"
-	"sync"
+	"sync/atomic"
 	"time"
 )
 
@@ -52,7 +53,7 @@ func NewCloud(cfg Config) (*Cloud, error) {
 	if c.API, err = site.ForBaseURL(gatewayURL); err != nil {
 		return nil, err
 	}
-	c.API.before = (&siteCheck{site: strings.TrimRight(cfg.BaseURL, "/"), id: id, timeout: site.timeout}).run
+	c.API.before = (&siteCheck{site: strings.TrimRight(cfg.BaseURL, "/"), id: id, timeout: site.timeout, retries: site.maxRetries}).run
 	return c, nil
 }
 
@@ -60,20 +61,37 @@ func NewCloud(cfg Config) (*Cloud, error) {
 // No request was sent to the API.
 var ErrCloudID = errors.New("nothing was sent to Jira or Confluence")
 
-// siteCheck asks the site for its cloud ID, once and without credentials. The ID
+// CloudIDHint is what to try when Jira or Confluence do not accept the token, to
+// end a message with; "" when ATLASSIAN_CLOUD_ID is already set.
+func CloudIDHint(cloudID string) string {
+	if strings.TrimSpace(cloudID) != "" {
+		return ""
+	}
+	return "; a token with scopes also needs ATLASSIAN_CLOUD_ID"
+}
+
+// UnauthorizedError is the text of an error for a token that was not accepted.
+// It ends with CloudIDHint. It is comparable, so errors.Is finds it.
+type UnauthorizedError string
+
+func (e UnauthorizedError) Error() string {
+	return string(e) + CloudIDHint(os.Getenv("ATLASSIAN_CLOUD_ID"))
+}
+
+// siteCheck asks the site for its cloud ID, without credentials, until it
+// confirms it. Requests made at the same time ask each on their own: none waits
+// for another one, and each stops with its own context. The ID
 // of another site, such as one left in the environment when the base URL changed,
 // would read and write in a site that nobody meant.
 type siteCheck struct {
 	site, id string
 	timeout  time.Duration
-	mu       sync.Mutex
-	ok       bool
+	retries  int
+	ok       atomic.Bool
 }
 
 func (s *siteCheck) run(ctx context.Context) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if s.ok {
+	if s.ok.Load() {
 		return nil
 	}
 	u := s.site + "/_edge/tenant_info"
@@ -82,7 +100,7 @@ func (s *siteCheck) run(ctx context.Context) error {
 		return fmt.Errorf("ATLASSIAN_CLOUD_ID cannot be checked: ATLASSIAN_BASE_URL is not valid: %w", ErrCloudID)
 	}
 	req.Header.Set("User-Agent", userAgent)
-	hc := &http.Client{Timeout: s.timeout, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	hc := &http.Client{Timeout: s.timeout, Transport: &RetryTransport{MaxRetries: s.retries}, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 	resp, err := hc.Do(req)
 	if err != nil {
 		return fmt.Errorf("ATLASSIAN_CLOUD_ID cannot be checked: %w: %w", ErrCloudID, err)
@@ -97,6 +115,6 @@ func (s *siteCheck) run(ctx context.Context) error {
 	if !strings.EqualFold(info.CloudID, s.id) {
 		return fmt.Errorf("ATLASSIAN_CLOUD_ID is not the ID of %s: set it to the cloudId that %s shows, or remove it: %w", s.site, u, ErrCloudID)
 	}
-	s.ok = true
+	s.ok.Store(true)
 	return nil
 }

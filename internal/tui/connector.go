@@ -50,7 +50,7 @@ func runConnectivityTests(creds envstore.Credentials, bbCreds envstore.Bitbucket
 
 		// Jira — GET /rest/api/3/myself
 		if fs.IsEnabled(features.ModuleJira, false) {
-			results = append(results, pingJira(ctx, cloud.API, cloud.JiraURL))
+			results = append(results, pingJira(ctx, cloud.API, cloud.JiraURL, creds.CloudID))
 		}
 
 		// Agile — GET /rest/agile/1.0/board?maxResults=1
@@ -95,7 +95,7 @@ func runConnectivityTests(creds envstore.Credentials, bbCreds envstore.Bitbucket
 
 		// Confluence — same credentials as Jira; ping /wiki/api/v2/spaces?limit=1
 		if fs.IsEnabled(features.ModuleConfluence, false) {
-			results = append(results, pingConfluence(ctx, cloud.API, cloud.ConfluenceURL))
+			results = append(results, pingConfluence(ctx, cloud.API, cloud.ConfluenceURL, creds.CloudID))
 		}
 
 		return testConnMsg{results: results}
@@ -140,7 +140,7 @@ func pingBitbucket(ctx context.Context, bb envstore.BitbucketCredentials) TestRe
 }
 
 // pingJira calls /rest/api/3/myself and checks auth.
-func pingJira(ctx context.Context, doer client.HTTPDoer, baseURL string) TestResult {
+func pingJira(ctx context.Context, doer client.HTTPDoer, baseURL string, cloudID string) TestResult {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet,
 		baseURL+"/rest/api/3/myself", nil)
 	if err != nil {
@@ -155,7 +155,7 @@ func pingJira(ctx context.Context, doer client.HTTPDoer, baseURL string) TestRes
 	case 200:
 		return TestResult{Module: "jira", OK: true, Message: "authenticated"}
 	case 401:
-		return TestResult{Module: "jira", OK: false, Message: "401 unauthorized — check email/token; a token with scopes also needs ATLASSIAN_CLOUD_ID"}
+		return TestResult{Module: "jira", OK: false, Message: "401 unauthorized — check email/token" + client.CloudIDHint(cloudID)}
 	case 403:
 		return TestResult{Module: "jira", OK: false, Message: "403 forbidden"}
 	default:
@@ -234,7 +234,7 @@ func pingTeams(ctx context.Context, doer client.HTTPDoer, orgID string) TestResu
 }
 
 // pingConfluence calls GET /wiki/api/v2/spaces?limit=1 to confirm Confluence access.
-func pingConfluence(ctx context.Context, doer client.HTTPDoer, baseURL string) TestResult {
+func pingConfluence(ctx context.Context, doer client.HTTPDoer, baseURL string, cloudID string) TestResult {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet,
 		baseURL+"/wiki/api/v2/spaces?limit=1", nil)
 	if err != nil {
@@ -249,7 +249,7 @@ func pingConfluence(ctx context.Context, doer client.HTTPDoer, baseURL string) T
 	case 200:
 		return TestResult{Module: "confluence", OK: true, Message: "reachable"}
 	case 401:
-		return TestResult{Module: "confluence", OK: false, Message: "401 unauthorized — check email/token; a token with scopes also needs ATLASSIAN_CLOUD_ID"}
+		return TestResult{Module: "confluence", OK: false, Message: "401 unauthorized — check email/token" + client.CloudIDHint(cloudID)}
 	case 403:
 		return TestResult{Module: "confluence", OK: false, Message: "403 forbidden — check Confluence license"}
 	case 404:

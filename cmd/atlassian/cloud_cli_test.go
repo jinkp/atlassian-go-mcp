@@ -45,6 +45,13 @@ func TestCloudID(t *testing.T) {
 			t.Errorf("%s: exit %d, api %v, site %v, %s", command, code, api, site, errOut)
 		}
 	}
+	status = http.StatusUnauthorized
+	for command := range commands {
+		if _, errOut, code := c.run(strings.Fields(command)...); code == 0 || !strings.Contains(errOut, "unauthorized") || strings.Contains(errOut, "ATLASSIAN_CLOUD_ID") {
+			t.Errorf("%s: the 401 asks for what is set: exit %d, %s", command, code, errOut)
+		}
+	}
+	status = http.StatusOK
 	siteID, api = "99999999-a1b2-3c4d-5e6f-aabbccddeeff", nil
 	for command := range commands {
 		if _, errOut, code := c.run(strings.Fields(command)...); code == 0 || len(api) != 0 || !strings.Contains(errOut, "ATLASSIAN_CLOUD_ID is not the ID of") {
